@@ -22,6 +22,7 @@ import
 when not defined(simple):
     import
         ../audio/metadata,
+        ../json/statuscache,
         ../ui/[
             scroll,
             animation,
@@ -85,6 +86,8 @@ proc validateStationPreflight*(appState: AppState, config: MenuConfig): bool =
     try:
         initCheckingStationNotice()
         if not validateLink(config.stationUrl).isValid:
+            when not defined(simple):
+                updateStationCacheStatus(config.currentSection, config.stationName, false)
             editBadFileHint(config)
             return false
         finishCheckingStationNotice(appState)
@@ -119,6 +122,8 @@ proc handlePlayerAudioEvent*(
 
     if audioEvent == aevFileLoaded:
         wasTheStreamPlayingForSomeTime = true
+        when not defined(simple):
+            updateStationCacheStatus(config.currentSection, config.stationName, true)
         when defined(volumeFade):
             ctx.fadeVolume(targetVol = state.volume, startVol = 0)
         finishedLoading = true
@@ -367,6 +372,8 @@ proc playStation*(appState: AppState, config: MenuConfig) =
             if handleIdleAndDisconnection(ctx, audioEvent, playConfig,
                     wasTheStreamPlayingForSomeTime, streamInterruptRetryCount,
                     playlistFirstPass):
+                when not defined(simple):
+                    updateStationCacheStatus(playConfig.currentSection, playConfig.stationName, false)
                 break
             coreIdleCounter = 0
         inc coreIdleCounter

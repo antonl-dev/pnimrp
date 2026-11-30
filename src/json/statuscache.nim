@@ -194,3 +194,27 @@ proc hookCacheResolveAndDisplay*(stations; statuscontext;
             return nil
     else:
         return resolveAndDisplay(stations, appState)
+
+proc updateStationCacheStatus*(sectionName, stationName: string, isLive: bool) =
+    ## Overrides a single station's cached status (0 or 1) in .statuscache
+    ## when actual playback succeeds or fails.
+    when defined(statuscache):
+        if sectionName.len == 0 or stationName.len == 0:
+            return
+        var filePathNameExt = sectionName
+        getCacheJsonFileNameWithPath(filePathNameExt)
+        if not fileExists(filePathNameExt):
+            return
+        try:
+            let jsonObj = parseFile(filePathNameExt)
+            if jsonObj.hasKey("stationlist") and jsonObj["stationlist"].kind == JObject:
+                let stationList = jsonObj["stationlist"]
+                if stationList.hasKey(stationName):
+                    let newVal = if isLive: 1 else: 0
+                    if stationList[stationName].getInt(-1) != newVal:
+                        stationList[stationName] = %newVal
+                        var uglyResultJson: string
+                        uglyResultJson.toUgly(jsonObj)
+                        writeFile(filePathNameExt, uglyResultJson)
+        except Exception:
+            discard
