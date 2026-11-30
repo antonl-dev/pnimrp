@@ -142,15 +142,13 @@ proc waitForProcessButSpin(fut: Future[void]; appState: AppState) =
         setCursorPos(appState.termWidth - 3, 3)
         stdout.write("   ")
 
-proc waitForResolveNewStatusAndSave(stations: seq[StationStatus];
-        statuscontext: StatusCache; appState: AppState) =
+proc startResolveNewStatusAndSave*(stations: seq[StationStatus];
+        statuscontext: StatusCache; appState: AppState): Future[void] {.async.} =
+    let expectedGen = appState.currentMenuGen + 1
     initCheckingStationNotice()
-    when defined(asynccheckspinner):
-        let checkFut = resolveAndDisplay(stations, appState)
-        waitForProcessButSpin(checkFut, appState)
-    else:
-        waitFor resolveAndDisplay(stations, appState)
-    finishCheckingStationNotice(appState)
+    await resolveAndDisplay(stations, appState)
+    if appState.currentMenuGen == expectedGen:
+        finishCheckingStationNotice(appState)
     saveStatusCacheToJson(stations, statuscontext)
 
 proc handleApplytoCacheError(e: ref Exception; stations; statuscontext): bool =
@@ -182,19 +180,17 @@ proc applyLinkStatusFromCacheToState(stations; stationsList: JsonNode;
     except Exception as e:
         return e.handleApplytoCacheError(stations, statuscontext)
 
-proc hookCacheResolveAndDisplay*(stations; statuscontext; appState: AppState) =
+proc hookCacheResolveAndDisplay*(stations; statuscontext;
+        appState: AppState): Future[void] =
     inc appState.currentMenuGen
     when defined(statuscache):
         if not checkIfCacheAlreadyExistAndIsValid(stations, statuscontext):
-            waitForResolveNewStatusAndSave(stations, statuscontext, appState)
+            return startResolveNewStatusAndSave(stations, statuscontext, appState)
         else:
             let cacheStatusStationList = readFromExistingStatusCache(stations, statuscontext)
             if not stations.applyLinkStatusFromCacheToState(
                     cacheStatusStationList, statuscontext, appState):
-                waitForResolveNewStatusAndSave(stations, statuscontext, appState)
+                return startResolveNewStatusAndSave(stations, statuscontext, appState)
+            return nil
     else:
-        when defined(asynccheckspinner):
-            let checkFut = resolveAndDisplay(stations, appState)
-            waitForProcessButSpin(checkFut, appState)
-        else:
-            waitFor resolveAndDisplay(stations, appState)
+        return resolveAndDisplay(stations, appState)

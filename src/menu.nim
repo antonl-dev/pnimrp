@@ -30,6 +30,7 @@ import
 
 when not defined(simple):
     import
+        asyncdispatch, times,
         ui/[
           stationstatus,
         ],
@@ -39,7 +40,7 @@ when not defined(simple):
 
 proc chooseForMeOrChooseYourself(appState: AppState, itemsLen: int,
         items: seq[string] = @[], paths: seq[string] = @[],
-        isJSON: bool = false): Key =
+        isJSON: bool = false, timeoutMs: int32 = int32.high): Key =
     if appState.chooseForMe:
         randomize()
         appState.chooseForMe = false # Reset the flag after use
@@ -68,7 +69,7 @@ proc chooseForMeOrChooseYourself(appState: AppState, itemsLen: int,
         else:
             result = toKey(ord(Key.A) + rndIdx - 9)
     else:
-        return getKeyWithTimeout(int32.high)
+        return getKeyWithTimeout(timeoutMs)
 
 type
     handleMenuIsHandling = enum
@@ -150,17 +151,20 @@ template jsonFileHandlerHM(items: seq[string]) =
           handleMenuIsHandling = hmIsHandlingJson,
         )
 
-template statusCacheHandlerHM(
-    items: seq[string], handleMenuIsHandling: handleMenuIsHandling,
-            appState: AppState
-) =
-    if isHandlingJSON(handleMenuIsHandling):
-        var statuscontext = StatusCache(sectionName: section)
+when not defined(simple):
+    template statusCacheHandlerHM(
+        items: seq[string], handleMenuIsHandling: handleMenuIsHandling,
+                appState: AppState
+    ): Future[void] =
+        if isHandlingJSON(handleMenuIsHandling):
+            var statuscontext = StatusCache(sectionName: section)
 
-        var stations = newSeqOfCap[StationStatus](32)
+            var stations = newSeqOfCap[StationStatus](32)
 
-        stations.accumulateStationStatusStateFromItemsPaths(items, paths, appState)
-        hookCacheResolveAndDisplay(stations, statuscontext, appState)
+            stations.accumulateStationStatusStateFromItemsPaths(items, paths, appState)
+            hookCacheResolveAndDisplay(stations, statuscontext, appState)
+        else:
+            nil
 
 proc handleMenu*(
     appState: AppState,
@@ -190,17 +194,43 @@ proc handleMenu*(
         ) # Pass isPlayerUI here
 
         when not defined(simple):
-            items.statusCacheHandlerHM(handleMenuIsHandling, appState)
+            var pendingStatusFut = items.statusCacheHandlerHM(
+                    handleMenuIsHandling, appState)
+            var spinnerState = 0
+            let statusCheckStart = getTime()
 
         while true:
             try:
+                var keyTimeout = int32.high
+                when not defined(simple):
+                    if pendingStatusFut != nil:
+                        if not pendingStatusFut.finished and
+                                (getTime() - statusCheckStart).inSeconds < 10:
+                            try:
+                                if hasPendingOperations():
+                                    poll(5)
+                            except ValueError, OSError:
+                                discard
+                            when defined(asynccheckspinner):
+                                spinnerState.spinLoadingSpinnerOnce(appState,
+                                        (appState.termWidth - 3, 3))
+                            keyTimeout = 50
+                        else:
+                            setCursorPos(appState.termWidth - 3, 3)
+                            stdout.write("   ")
+                            stdout.flushFile()
+                            pendingStatusFut = nil
+
                 let key = appState.chooseForMeOrChooseYourself(items.len, items, paths,
-                        isHandlingJSON(handleMenuIsHandling))
+                        isHandlingJSON(handleMenuIsHandling), timeoutMs = keyTimeout)
                 case key
+                of Key.None:
+                    continue
                 of Key.One .. Key.Nine, Key.A .. Key.M:
                     let choosenItem = ordinalizeKeyForIndx()
 
                     if choosenItem >= 0 and choosenItem < items.len:
+                        inc appState.currentMenuGen
                         let selectedPath = paths[choosenItem]
                         if dirExists(selectedPath):
                             directoryHandlerHM(items)
@@ -231,6 +261,7 @@ proc handleMenu*(
                         if appState.favorites.len == 0:
                             warn("No favorite stations yet! Press [F] while playing.")
                         else:
+                            inc appState.currentMenuGen
                             var favNames = newSeqOfCap[string](22)
                             var favUrls = newSeqOfCap[string](22)
                             let limit = min(appState.favorites.len, 22)
@@ -251,17 +282,20 @@ proc handleMenu*(
 
                 of Key.N:
                     if isMainMenu: # Only allow Notes in the main menu
+                        inc appState.currentMenuGen
                         appState.showNotes()
                         break
                     else:
                         showInvalidChoice()
 
                 of Key.U:
+                    inc appState.currentMenuGen
                     appState.showHelp()
                     break
 
                 of Key.R, Key.BackSpace:
                     if not isMainMenu:
+                        inc appState.currentMenuGen
                         returnToParent = true
                         break
                     else:
