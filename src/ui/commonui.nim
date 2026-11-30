@@ -3,9 +3,9 @@ import terminal
 func getFooterOptions*(isMainMenu, isPlayerUI: bool): string =
     result =
         if isMainMenu:
-      "[Q] Quit | [N] Notes | [U] Help | [S] ImFeelingLucky"
+      "[Q] Quit | [N] Notes | [U] Help | [V] Favs | [S] ImFeelingLucky"
     elif isPlayerUI:
-      "[Q] Quit | [R] Return | [P] Pause | [-/+] Vol | [E] EQ | [B] Bitrate | [L] Like"
+      "[Q] Quit | [R] Back | [P] Pause | [-/+] Vol | [E] EQ | [B] Bitrate | [F] Fav | [L] Like"
     else:
       "[Q] Quit | [R] Return | [U] Help | [S] ImFeelingLucky"
 

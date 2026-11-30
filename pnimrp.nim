@@ -10,6 +10,7 @@ import
         audio/audio,
         audio/equalizer,
         audio/mpv/player,
+        misc/favorites,
     ]
 
 when not defined(simple):
@@ -132,6 +133,7 @@ proc main() =
 
         # Validate the environment and initialize configuration
         validateEnvironment(appState)
+        appState.loadFavorites()
 
         # Display the application banner and hide the cursor
         showBanner()

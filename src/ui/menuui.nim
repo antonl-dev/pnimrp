@@ -5,7 +5,8 @@ import
     ../utils/[
       utils,
       jsonutils
-    ]
+    ],
+    ../misc/favorites
 
 import
     terminal, random, os,
@@ -93,7 +94,8 @@ proc drawHeader*(appState: AppState) =
 
 proc renderMenuOptions(
     appState: AppState,
-    options: MenuOptions, numColumns: int, maxColumnLengths: seq[int], spacing: int
+    options: MenuOptions, numColumns: int, maxColumnLengths: seq[int],
+    spacing: int, isHandlingJSON: bool = false
 ) =
     ## Renders the menu options in a multi-column layout.
     when not defined(simple):
@@ -112,9 +114,10 @@ proc renderMenuOptions(
     var currentY = 5 # Starting Y coordinate (after header and category title)
 
     for row in 0 ..< itemsPerColumn:
-        var currentLine = ""
+        setCursorXPos(5)
         for col in 0 ..< numColumns:
             let index = row + col * itemsPerColumn
+            var extraOverflow = 0
             if index < options.len:
                 # Calculate the prefix for the menu option
                 var prefix = (
@@ -159,18 +162,28 @@ proc renderMenuOptions(
 
                 let formattedOption = prefix & dashToSpaced
                 let padding = maxColumnLengths[col] - formattedOption.len
-                currentLine.add(formattedOption & " ".repeat(padding))
+                stdout.styledWrite(fgBlue, formattedOption)
+
+                var usedExtra = 0
+                if isHandlingJSON and appState.isFavorite(options[index]):
+                    let favBadge = if appState.terminalSupportsEmoji: " ♥" else: " <3"
+                    stdout.styledWrite(fgMagenta, favBadge)
+                    usedExtra = if appState.terminalSupportsEmoji: 2 else: 3
+
+                let remainingPad = max(0, padding - usedExtra)
+                if remainingPad > 0:
+                    stdout.write(" ".repeat(remainingPad))
+                extraOverflow = max(0, usedExtra - padding)
 
             else:
                 # Add empty space
-                currentLine.add(" ".repeat(maxColumnLengths[col]))
+                stdout.write(" ".repeat(maxColumnLengths[col]))
 
             # Add spacing between columns
             if col < numColumns - 1:
-                currentLine.add(" ".repeat(spacing))
+                stdout.write(" ".repeat(max(1, spacing - extraOverflow)))
 
-        # Render the line
-        say(currentLine, fgBlue)
+        echo ""
         currentY += 1 # Increment Y *after* drawing the line
 
 
@@ -210,7 +223,8 @@ proc displayMenu*(
     # Calculate column layout and render menu options
     let (numColumns, maxColumnLengths, spacing) = calculateColumnLayout(options,
             appState.termWidth)
-    appState.renderMenuOptions(options, numColumns, maxColumnLengths, spacing)
+    appState.renderMenuOptions(options, numColumns, maxColumnLengths, spacing,
+            isHandlingJSON)
 
     # 3. Counting Rows (after rendering)
     let itemsPerColumn = (options.len + numColumns - 1) div numColumns
@@ -333,10 +347,10 @@ proc showHelp*(appState: AppState) =
 2. Player controls:
    [P] Pause/Play      [-/+] Adjust Volume
    [R] Return to menu  [Q] Quit application
-   [L] Like song (save to liked list)
+   [L] Like song       [F] Favorite station
 3. Main menu:
    [N] Notes           [U] Help screen
-   [S] I'm Feeling Lucky (random station)"""
+   [V] Favorites       [S] I'm Feeling Lucky (random station)"""
     appState.showInfoDialog("Help", helpContent)
 
 proc showNotes*(appState: AppState) =

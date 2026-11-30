@@ -24,7 +24,9 @@ import
       audio,
       mpv/player,
       mpv/libmpv
-    ]
+    ],
+
+    misc/favorites
 
 when not defined(simple):
     import
@@ -35,15 +37,29 @@ when not defined(simple):
             statuscache
         ]
 
-proc chooseForMeOrChooseYourself(appState: AppState, itemsLen: int): Key =
+proc chooseForMeOrChooseYourself(appState: AppState, itemsLen: int,
+        items: seq[string] = @[], paths: seq[string] = @[],
+        isJSON: bool = false): Key =
     if appState.chooseForMe:
         randomize()
         appState.chooseForMe = false # Reset the flag after use
 
-        var rndIdx = rand(itemsLen - 1) # Generate random index within bounds
-        while rndIdx == appState.lastStationIdx and itemsLen >
-                1: # Ensure it doesn't pick the last station again
-            rndIdx = rand(itemsLen - 1)
+        var rndIdx = 0
+        if isJSON and items.len == itemsLen and appState.favorites.len > 0:
+            var pool = newSeqOfCap[int](itemsLen * 2)
+            for i in 0 ..< itemsLen:
+                if i == appState.lastStationIdx and itemsLen > 1:
+                    continue
+                let url = if i < paths.len: paths[i] else: ""
+                let weight = if appState.isFavorite(items[i], url): 3 else: 1
+                for _ in 0 ..< weight:
+                    pool.add(i)
+            rndIdx = if pool.len > 0: pool[rand(pool.len - 1)] else: rand(itemsLen - 1)
+        else:
+            rndIdx = rand(itemsLen - 1) # Generate random index within bounds
+            while rndIdx == appState.lastStationIdx and itemsLen >
+                    1: # Ensure it doesn't pick the last station again
+                rndIdx = rand(itemsLen - 1)
         appState.lastStationIdx = rndIdx # Update the last station index
 
     # Convert the random index to a menu key (1-9, A-M)
@@ -178,7 +194,8 @@ proc handleMenu*(
 
         while true:
             try:
-                let key = appState.chooseForMeOrChooseYourself(items.len)
+                let key = appState.chooseForMeOrChooseYourself(items.len, items, paths,
+                        isHandlingJSON(handleMenuIsHandling))
                 case key
                 of Key.One .. Key.Nine, Key.A .. Key.M:
                     let choosenItem = ordinalizeKeyForIndx()
@@ -203,7 +220,31 @@ proc handleMenu*(
                               streams: stStreams,
                               currentStreamIdx: 0
                             )
+                            appState.lastStationIdx = choosenItem
                             appState.playStation(config)
+                        break
+                    else:
+                        showInvalidChoice()
+
+                of Key.V:
+                    if isMainMenu:
+                        if appState.favorites.len == 0:
+                            warn("No favorite stations yet! Press [F] while playing.")
+                        else:
+                            var favNames = newSeqOfCap[string](22)
+                            var favUrls = newSeqOfCap[string](22)
+                            let limit = min(appState.favorites.len, 22)
+                            for i in 0 ..< limit:
+                                favNames.add(appState.favorites[i].name)
+                                favUrls.add(appState.favorites[i].url)
+                            appState.handleMenu(
+                              "Favorites",
+                              favNames,
+                              favUrls,
+                              isMainMenu = false,
+                              baseDir = resolvedBaseDir,
+                              handleMenuIsHandling = hmIsHandlingJson,
+                            )
                         break
                     else:
                         showInvalidChoice()

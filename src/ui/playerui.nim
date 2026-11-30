@@ -17,7 +17,7 @@ import
         utils
     ],
 
-    ../misc/[like, bell]
+    ../misc/[like, bell, favorites]
 
 when not defined(simple):
     import
@@ -204,6 +204,19 @@ proc handlePlayerKeyInput*(
         showExitMessage()
         quit(QuitSuccess)
 
+    of Key.F:
+        let added = appState.toggleFavorite(config.stationName, config.stationUrl)
+        appState.drawHeaderPlayerUI(config.stationName, isFav = added)
+        cursorDown 5
+        if added:
+            warn("Station added to Favorites!", color = fgMagenta)
+        else:
+            warn("Station removed from Favorites.", color = fgYellow)
+        cursorUp()
+        eraseLine()
+        cursorUp 5
+        stdout.flushFile()
+
     of Key.L:
         if state.currentSong != "":
             appState.appendToLikedSongs(config)
@@ -324,8 +337,9 @@ proc playStation*(appState: AppState, config: MenuConfig) =
         formatStreamBadge(playConfig.streams[playConfig.currentStreamIdx], playConfig.currentStreamIdx, playConfig.streams.len)
     else: ""
 
+    let isFav = appState.isFavorite(playConfig.stationName, playConfig.stationUrl)
     appState.drawPlayerUI(playConfig.stationName, "Loading...", currentStatusEmoji(
-            currentStatus(state), appState.terminalSupportsEmoji), state.volume)
+            currentStatus(state), appState.terminalSupportsEmoji), state.volume, isFav = isFav)
     if initBadge.len > 0:
         appState.drawStatusAndVolumePlayerUI(currentStatusEmoji(
                 currentStatus(state), appState.terminalSupportsEmoji), state.volume, streamBadge = initBadge)

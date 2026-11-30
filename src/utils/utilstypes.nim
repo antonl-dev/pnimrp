@@ -115,6 +115,11 @@ when not defined(simple):
             currentTheme*: string
 
 type
+    FavoriteStation* = object
+        name*: string
+        url*: string
+
+type
     AppState* = ref object
         # Directories and metadata
         assetsDir*: string
@@ -139,6 +144,7 @@ type
         chooseForMe*: bool
         lastStationIdx*: int
         currentMenuGen*: int
+        favorites*: seq[FavoriteStation]
 
         # UI and terminal state
         termWidth*: int

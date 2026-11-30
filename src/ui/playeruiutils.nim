@@ -10,13 +10,19 @@ import
 import
     terminal
 
-proc drawHeaderPlayerUI(appState: AppState, section: string) =
+proc drawHeaderPlayerUI*(appState: AppState, section: string, isFav: bool = false) =
     ## Draws the header section of the player UI.
 
     # Draw header if section is provided
     if section.len > 0:
         setCursorPos(0, 0) # Line 0
-        say(AppNameShort & " > " & section, fgYellow)
+        eraseLine()
+        setCursorXPos(5)
+        stdout.styledWrite(fgYellow, AppNameShort & " > " & section)
+        if isFav:
+            let badge = if appState != nil and appState.terminalSupportsEmoji: " ♥" else: " <3"
+            stdout.styledWrite(fgMagenta, badge)
+        stdout.flushFile()
 
 proc formatStreamBadge*(stream: StreamInfo, idx: int = 0, total: int = 0): string =
     if stream.bitrate > 0:
@@ -94,7 +100,7 @@ proc updatePlayMutedStatePlayerUI*(appState: AppState, status: string, volume: i
     appState.drawStatusAndVolumePlayerUI(status, vol, streamBadge = streamBadge)
 
 proc drawPlayerUIInternal(appState: AppState, section, nowPlaying,
-        status: string, volume: int) =
+        status: string, volume: int, isFav: bool = false) =
     ## Internal function that handles the common logic for drawing and updating the player UI.
     appState.updateTermWidth() # Ensure the terminal width is up-to-date
 
@@ -102,7 +108,7 @@ proc drawPlayerUIInternal(appState: AppState, section, nowPlaying,
     clear()
 
     # Draw header if section is provided
-    appState.drawHeaderPlayerUI(section)
+    appState.drawHeaderPlayerUI(section, isFav)
 
     # Draw top separator
     setCursorPos(0, 1)
@@ -133,8 +139,9 @@ proc drawPlayerUIInternal(appState: AppState, section, nowPlaying,
     drawSeperatorUI(xpos = -1, sep = '=', offset = 0, color = fgGreen,
             width = appState.termWidth)
 
-proc drawPlayerUI*(appState: AppState, section, nowPlaying, status: string, volume: int) =
+proc drawPlayerUI*(appState: AppState, section, nowPlaying, status: string,
+        volume: int, isFav: bool = false) =
     ## Draws the modern music player UI with dynamic layout and visual enhancements.
     clear()
-    appState.drawPlayerUIInternal(section, nowPlaying, status, volume)
+    appState.drawPlayerUIInternal(section, nowPlaying, status, volume, isFav)
 
