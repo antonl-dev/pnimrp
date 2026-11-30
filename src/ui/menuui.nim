@@ -12,6 +12,8 @@ import
     terminal, random, os,
     strutils
 
+import ../vendor/illwill
+
 when not defined(simple):
     import stationstatus
 
@@ -40,7 +42,7 @@ proc showQuotes*(configDir: string = "") =
     let quotesData = loadQuotes(quotesPath)
     let rand = rand(0 .. quotesData.quotes.high)
 
-    when debug:
+    when utils.debug:
         echo "free mem: ", $(getFreeMem() / 1024), " kB"
         echo "total/max mem: ", $(getTotalMem() / 1024), " kB"
         echo "occupied mem: ", $(getOccupiedMem() / 1024), " kB"
@@ -350,7 +352,8 @@ proc showHelp*(appState: AppState) =
    [L] Like song       [F] Favorite station
 3. Main menu:
    [N] Notes           [U] Help screen
-   [V] Favorites       [S] I'm Feeling Lucky (random station)"""
+   [V] Favorites       [S] I'm Feeling Lucky (random station)
+   [Tab] Inline search / filter menu items"""
     appState.showInfoDialog("Help", helpContent)
 
 proc showNotes*(appState: AppState) =
@@ -360,6 +363,86 @@ This program comes with ABSOLUTELY NO WARRANTY
 This is free software, and you are welcome to redistribute
 under certain conditions."""
     appState.showInfoDialog("Notes", notesContent)
+
+proc findSearchMatches(items: seq[string], query: string): seq[int] =
+    if query.len == 0:
+        for i in 0 ..< items.len:
+            result.add(i)
+        return
+    let q = query.toLowerAscii()
+    for i in 0 ..< items.len:
+        let cleanName = items[i].replace("_", " ").replace("!", "").toLowerAscii()
+        if cleanName.startsWith(q):
+            result.add(i)
+    for i in 0 ..< items.len:
+        if i notin result:
+            let cleanName = items[i].replace("_", " ").replace("!", "").toLowerAscii()
+            if cleanName.contains(q):
+                result.add(i)
+
+proc tabSearchMenu*(appState: AppState, items: seq[string]): int =
+    ## Interactive inline search prompt triggered by Tab in menu screens.
+    ## Returns the selected item index, or -1 if cancelled.
+    if items.len == 0:
+        return -1
+
+    let promptY = appState.lastMenuSeparatorY + 4
+    var query = ""
+    var matchIdx = 0
+
+    showCursor()
+    defer:
+        setCursorPos(0, promptY)
+        eraseLine()
+        stdout.flushFile()
+        hideCursor()
+
+    while true:
+        let matches = findSearchMatches(items, query)
+        if matchIdx >= matches.len:
+            matchIdx = 0
+
+        setCursorPos(0, promptY)
+        eraseLine()
+        setCursorXPos(5)
+        stdout.styledWrite(fgYellow, "Search: ", fgCyan, query)
+
+        if matches.len > 0:
+            let idx = matches[matchIdx]
+            let hotkey = (
+                if idx < 9: $(idx + 1)
+                elif idx < MenuChars.len: $MenuChars[idx]
+                else: "?"
+            )
+            let cleanName = items[idx].replace("_", " ").replace("!", "")
+            stdout.styledWrite(fgWhite, " -> ", fgGreen, "[" & hotkey & "] " & cleanName)
+            if matches.len > 1:
+                stdout.styledWrite(fgYellow, " (" & $(matchIdx + 1) & "/" & $matches.len & ")")
+        else:
+            stdout.styledWrite(fgRed, " -> No match")
+
+        if appState.termWidth >= 78:
+            stdout.styledWrite(fgWhite, "  [Tab:Next Enter:Open Esc:Cancel]")
+        stdout.flushFile()
+
+        let k = getKeyWithTimeout(int32.high)
+        case k
+        of Key.Escape:
+            return -1
+        of Key.Enter:
+            if matches.len > 0:
+                return matches[matchIdx]
+        of Key.Tab:
+            if matches.len > 0:
+                matchIdx = (matchIdx + 1) mod matches.len
+        of Key.Backspace:
+            if query.len > 0:
+                query.setLen(query.len - 1)
+                matchIdx = 0
+        else:
+            if ord(k) >= 32 and ord(k) <= 126:
+                query.add(char(ord(k)))
+                matchIdx = 0
 
 proc exit*(ctx: ptr Handle, isPaused: bool) =
     showExitMessage()

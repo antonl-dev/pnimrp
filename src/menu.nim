@@ -223,35 +223,45 @@ proc handleMenu*(
 
                 let key = appState.chooseForMeOrChooseYourself(items.len, items, paths,
                         isHandlingJSON(handleMenuIsHandling), timeoutMs = keyTimeout)
+                template activateSelectedItem(choosenItem: int) {.dirty.} =
+                    inc appState.currentMenuGen
+                    let selectedPath = paths[choosenItem]
+                    if dirExists(selectedPath):
+                        directoryHandlerHM(items)
+
+                    elif fileExists(selectedPath) and selectedPath.endsWith(".json"):
+                        jsonFileHandlerHM(items)
+
+                    else:
+                        # Treat as a station URL and play directly
+                        let stStreams = if choosenItem < streamsList.len: streamsList[choosenItem] else: @[]
+                        let config = MenuConfig(
+                          ctx: appState.audioCtx,
+                          currentSection: section,
+                          currentSubsection: "",
+                          stationName: items[choosenItem],
+                          stationUrl: selectedPath,
+                          streams: stStreams,
+                          currentStreamIdx: 0
+                        )
+                        appState.lastStationIdx = choosenItem
+                        appState.playStation(config)
+
                 case key
                 of Key.None:
                     continue
+                of Key.Tab:
+                    let pickedIdx = appState.tabSearchMenu(items)
+                    if pickedIdx >= 0 and pickedIdx < items.len:
+                        let choosenItem = pickedIdx
+                        activateSelectedItem(choosenItem)
+                        break
+
                 of Key.One .. Key.Nine, Key.A .. Key.M:
                     let choosenItem = ordinalizeKeyForIndx()
 
                     if choosenItem >= 0 and choosenItem < items.len:
-                        inc appState.currentMenuGen
-                        let selectedPath = paths[choosenItem]
-                        if dirExists(selectedPath):
-                            directoryHandlerHM(items)
-
-                        elif fileExists(selectedPath) and selectedPath.endsWith(".json"):
-                            jsonFileHandlerHM(items)
-
-                        else:
-                            # Treat as a station URL and play directly
-                            let stStreams = if choosenItem < streamsList.len: streamsList[choosenItem] else: @[]
-                            let config = MenuConfig(
-                              ctx: appState.audioCtx,
-                              currentSection: section,
-                              currentSubsection: "",
-                              stationName: items[choosenItem],
-                              stationUrl: selectedPath,
-                              streams: stStreams,
-                              currentStreamIdx: 0
-                            )
-                            appState.lastStationIdx = choosenItem
-                            appState.playStation(config)
+                        activateSelectedItem(choosenItem)
                         break
                     else:
                         showInvalidChoice()
