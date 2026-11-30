@@ -114,6 +114,16 @@ when not defined(simple):
             themes*: Table[string, Theme]
             currentTheme*: string
 
+const
+    RowHeader* = 0
+    RowTopSep* = 1
+    RowNowPlaying* = 2
+    RowStatus* = 3
+    RowBotSep* = 4
+    RowFooter* = 5
+    RowBotBorder* = 6
+    RowToast* = 7
+
 type
     FavoriteStation* = object
         name*: string
@@ -148,8 +158,10 @@ type
 
         # UI and terminal state
         termWidth*: int
+        termHeight*: int
         lastTermWidth*: int
         lastMenuSeparatorY*: int
+        toastY*: int
         animationFrame*: int
         lastAnimationUpdate*: DateTime
         startingX*: int
@@ -166,6 +178,7 @@ proc newAppState*(
     version: string = "0.1"
 ): AppState =
     let curWidth = terminalWidth()
+    let curHeight = terminalHeight()
     result = AppState(
       assetsDir: assetsDir,
       stationsDir: stationsDir,
@@ -177,8 +190,10 @@ proc newAppState*(
       lastStationIdx: -1,
       currentMenuGen: 0,
       termWidth: curWidth,
+      termHeight: curHeight,
       lastTermWidth: curWidth,
       lastMenuSeparatorY: 0,
+      toastY: RowToast,
       animationFrame: 0,
       lastAnimationUpdate: now(),
       startingX: 0,

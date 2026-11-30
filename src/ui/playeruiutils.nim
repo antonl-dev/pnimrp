@@ -15,7 +15,7 @@ proc drawHeaderPlayerUI*(appState: AppState, section: string, isFav: bool = fals
 
     # Draw header if section is provided
     if section.len > 0:
-        setCursorPos(0, 0) # Line 0
+        setCursorPos(0, RowHeader)
         eraseLine()
         setCursorXPos(5)
         stdout.styledWrite(fgYellow, AppNameShort & " > " & section)
@@ -37,9 +37,9 @@ proc formatStreamBadge*(stream: StreamInfo, idx: int = 0, total: int = 0): strin
 
 proc drawStatusAndVolumePlayerUI*(appState: AppState, status: string, volume: int, eqPresetName: string = "", streamBadge: string = "") =
     ## Draws the status, volume, active equalizer preset, and stream/bitrate badge in the player UI.
-    setCursorPos(0, 3)
+    setCursorPos(0, RowStatus)
     eraseLine()
-    setCursorPos(0, 3)
+    setCursorPos(0, RowStatus)
     let volumeColor = volumeColor(volume)
     var eqName = eqPresetName
     if eqName.len == 0 and appState != nil:
@@ -89,9 +89,9 @@ proc updateVolumePlayerUI*(appState: AppState, newVolume: int, status: string = 
     appState.drawStatusAndVolumePlayerUI(st, newVolume, streamBadge = streamBadge)
 
 proc updateCurrentSongPlayerUI*(appState: AppState, songName: string) =
-    setCursorPos(0, 2) # Line 2 (below the separator)
+    setCursorPos(0, RowNowPlaying)
     eraseLine()
-    setCursorPos(0, 2) #explicit duplicate setting just to be consistent across OSes
+    setCursorPos(0, RowNowPlaying)
     appState.drawNowPlayingPlayerUI(songName)
     stdout.flushFile()
 
@@ -108,15 +108,17 @@ proc drawPlayerUIInternal(appState: AppState, section, nowPlaying,
     clear()
 
     # Draw header if section is provided
+    if appState != nil:
+        appState.toastY = RowToast
     appState.drawHeaderPlayerUI(section, isFav)
 
     # Draw top separator
-    setCursorPos(0, 1)
+    setCursorPos(0, RowTopSep)
     drawSeperatorUI(xpos = -1, sep = '-', offset = 0, color = fgGreen,
-            width = appState.termWidth) # Line 1
+            width = appState.termWidth)
 
     # Display "Now Playing" with truncation if necessary
-    setCursorPos(0, 2) # Line 2 (below the separator)
+    setCursorPos(0, RowNowPlaying)
     eraseLine()
     appState.drawNowPlayingPlayerUI(nowPlaying)
 
@@ -124,18 +126,18 @@ proc drawPlayerUIInternal(appState: AppState, section, nowPlaying,
     appState.drawStatusAndVolumePlayerUI(status, volume)
 
     # Draw separator after status/volume
-    setCursorPos(0, 4)
+    setCursorPos(0, RowBotSep)
     drawSeperatorUI(xpos = -1, sep = '-', offset = 0, color = fgGreen,
-            width = appState.termWidth) # Line 4
+            width = appState.termWidth)
 
     # Display footer options
-    setCursorPos(0, 5) # Line 5
+    setCursorPos(0, RowFooter)
     let footerOptions = getFooterOptions(isMainMenu = false, isPlayerUI = true)
-    say(footerOptions, fgYellow, xOffset = (appState.termWidth -
-            footerOptions.len) div 2)
+    say(footerOptions, fgYellow, xOffset = max(0, (appState.termWidth -
+            displayWidth(footerOptions)) div 2))
 
     # Draw the bottom border
-    setCursorPos(0, 6)
+    setCursorPos(0, RowBotBorder)
     drawSeperatorUI(xpos = -1, sep = '=', offset = 0, color = fgGreen,
             width = appState.termWidth)
 

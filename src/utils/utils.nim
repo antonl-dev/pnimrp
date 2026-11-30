@@ -86,12 +86,15 @@ export #jsonutils
 
 export #uiutils
     getSymbol, terminalSupportsEmoji, currentStatusEmoji,
-    error, updateTermWidth, clear, warn, showInvalidChoice,
+    error, updateTermWidth, checkTerminalResize, clear, warn,
+    showToast, showInvalidChoice, displayWidth,
     centerText, truncateName, calculateColumnLayout
 
 #export all internal within utils namespace
 export #utilstypes
     AppState, newAppState,
+    RowHeader, RowTopSep, RowNowPlaying, RowStatus,
+    RowBotSep, RowFooter, RowBotBorder, RowToast,
     QuoteData,
 
     UIError, JSONParseError, FileNotFoundError,

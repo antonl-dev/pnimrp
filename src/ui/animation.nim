@@ -33,8 +33,8 @@ proc updateAnimationOnly*(appState: AppState, status, currentSong: string,
     let animationSymbol = appState.updateJinglingAnimation(status,
             animationCounter) # Get the animation symbol
 
-    # Move the cursor to the start of the "Now Playing" line (line 2)
-    setCursorPos(0, 2)
+    # Move the cursor to the start of the "Now Playing" line
+    setCursorPos(0, RowNowPlaying)
 
     # Write ONLY the animation symbol and 3 spaces, then erase to the end of the line
     stdout.styledWrite(fgCyan, animationSymbol)

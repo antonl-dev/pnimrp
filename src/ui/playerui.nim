@@ -212,15 +212,10 @@ proc handlePlayerKeyInput*(
     of Key.F:
         let added = appState.toggleFavorite(config.stationName, config.stationUrl)
         appState.drawHeaderPlayerUI(config.stationName, isFav = added)
-        cursorDown 5
         if added:
-            warn("Station added to Favorites!", color = fgMagenta)
+            appState.showToast("Station added to Favorites!", color = fgMagenta)
         else:
-            warn("Station removed from Favorites.", color = fgYellow)
-        cursorUp()
-        eraseLine()
-        cursorUp 5
-        stdout.flushFile()
+            appState.showToast("Station removed from Favorites.", color = fgYellow)
 
     of Key.L:
         if state.currentSong != "":
@@ -233,10 +228,10 @@ proc handlePlayerKeyInput*(
 
     of Key.Up, Key.Down, Key.Left, Key.Right:
         when not defined(android):
-            showInvalidChoice()
+            appState.showInvalidChoice()
 
     else:
-        showInvalidChoice()
+        appState.showInvalidChoice()
 
 proc handleIdleAndDisconnection*(
     ctx: AudioContext,
@@ -377,6 +372,19 @@ proc playStation*(appState: AppState, config: MenuConfig) =
                 break
             coreIdleCounter = 0
         inc coreIdleCounter
+
+        # Handle terminal resize
+        if appState.checkTerminalResize():
+            let curFav = appState.isFavorite(playConfig.stationName, playConfig.stationUrl)
+            let curSong = if state.currentSong.len > 0: state.currentSong else: "Loading..."
+            let curStatus = currentStatusEmoji(currentStatus(state), appState.terminalSupportsEmoji)
+            let curBadge = if playConfig.streams.len > 0:
+                formatStreamBadge(playConfig.streams[playConfig.currentStreamIdx], playConfig.currentStreamIdx, playConfig.streams.len)
+            else: ""
+            appState.drawPlayerUI(playConfig.stationName, curSong, curStatus, state.volume, isFav = curFav)
+            if curBadge.len > 0:
+                appState.drawStatusAndVolumePlayerUI(curStatus, state.volume, streamBadge = curBadge)
+            appState.showFooter(isPlayerUI = true)
 
         # Handle user input
         let key = getKeyWithTimeout(KeyTimeout)

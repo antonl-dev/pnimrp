@@ -87,8 +87,8 @@ proc drawHeader*(appState: AppState) =
     else:
         "          " & AppName
     )
-    say(title, appState.theme.header, xOffset = (appState.termWidth -
-            title.len) div 2)
+    say(title, appState.theme.header, xOffset = max(0, (appState.termWidth -
+            displayWidth(title)) div 2))
 
     # Draw the bottom border of the header using the theme's separator color
     drawSeperatorUI(xpos = -1, offset = 0, color = appState.theme.separator,
@@ -104,14 +104,7 @@ proc renderMenuOptions(
         appState.emojiPositions.setLen(0) # Clear previous positions
     let itemsPerColumn = (options.len + numColumns - 1) div numColumns
 
-    # Wait for the terminal width to stabilize
-    var stableWidth = false
-    while not stableWidth:
-        updateTermWidth(appState)
-        if abs(appState.termWidth - appState.lastTermWidth) < 5: # Terminal width is stable
-            stableWidth = true
-        else:
-            sleep(100) # Wait for 100ms before checking again
+    updateTermWidth(appState)
 
     var currentY = 5 # Starting Y coordinate (after header and category title)
 
@@ -213,8 +206,8 @@ proc displayMenu*(
         else:
             "         \\[o=] Station Categories [o=]/"
     )
-    say(categoriesHeader, fgCyan, xOffset = (appState.termWidth -
-            categoriesHeader.len) div 2)
+    say(categoriesHeader, fgCyan, xOffset = max(0, (appState.termWidth -
+            displayWidth(categoriesHeader)) div 2))
     currentY += 1 # Increment after header
 
     # Draw the separator line
@@ -246,13 +239,14 @@ proc displayMenu*(
 
     # Display the footer options
     let footerOptions = getFooterOptions(isMainMenu, isPlayerUI) # Pass isPlayerUI here
-    say(footerOptions, fgYellow, xOffset = (appState.termWidth -
-            footerOptions.len) div 2)
+    say(footerOptions, fgYellow, xOffset = max(0, (appState.termWidth -
+            displayWidth(footerOptions)) div 2))
     currentY += 1
 
     # Draw the bottom border
     drawSeperatorUI(xpos = -1, offset = 0, width = appState.termWidth)
     currentY += 1 #we are not tracking this, but it's good practice
+    appState.toastY = currentY + 1
 
 proc drawMenu*(
     appState: AppState,
@@ -329,6 +323,7 @@ proc showInfoDialog*(appState: AppState, title, content: string) =
             showNowPlaying = false
         )
         appState.showFooter(lineToDraw = lineToDraw, isMainMenu = false)
+        appState.toastY = lineToDraw + 3
 
         while true:
             case getch():
@@ -338,7 +333,7 @@ proc showInfoDialog*(appState: AppState, title, content: string) =
                 of 'q', 'Q':
                     showExitMessage()
                 else:
-                    showInvalidChoice()
+                    appState.showInvalidChoice()
 
         if shouldReturn:
             break
@@ -386,7 +381,7 @@ proc tabSearchMenu*(appState: AppState, items: seq[string]): int =
     if items.len == 0:
         return -1
 
-    let promptY = appState.lastMenuSeparatorY + 4
+    let promptY = min(appState.toastY, max(1, terminalHeight() - 1))
     var query = ""
     var matchIdx = 0
 

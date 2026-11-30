@@ -2,14 +2,14 @@
 # scroll.nim
 import ../utils/utils
 
-import strutils, terminal, ../vendor/illwill
+import strutils, unicode, terminal, ../vendor/illwill
 
 proc clearLineForScroll(start: int; len: int; width: int = terminalWidth(); indentLevel: int = 0) =
     ## Clears a specific portion of the line for scrolling.
 
     # Ensure start is within bounds
     if start >= 0 and start < width:
-        setCursorPos(start, 2)
+        setCursorPos(start, RowNowPlaying)
 
         # Ensure we don't clear beyond the terminal width
         let clearLen = min(len, width - start)
@@ -23,20 +23,20 @@ func getVisibleChunk(
     offset, width: int;
     indentLevel: int = 0
 ): string =
-    ## Gets the visible portion of the text to be scrolled.
-
-    if text.len <= width:
+    ## Gets the visible portion of the text to be scrolled (UTF-8 rune-safe).
+    let textRunes = text.toRunes
+    if textRunes.len <= width:
         result = text
     else:
-        let loopedText = text & " • "
-        let start = offset mod loopedText.len
+        let loopedRunes = (text & " • ").toRunes
+        let start = offset mod loopedRunes.len
         let endIdx = start + width
 
         result =
-            if endIdx <= loopedText.len:
-                loopedText[start ..< endIdx]
+            if endIdx <= loopedRunes.len:
+                $loopedRunes[start ..< endIdx]
             else:
-                loopedText[start ..^ 1] & loopedText[0 ..< endIdx - loopedText.len]
+                $loopedRunes[start ..^ 1] & $loopedRunes[0 ..< endIdx - loopedRunes.len]
 
 proc scrollTextOnce*(
     text: string;
@@ -48,13 +48,13 @@ proc scrollTextOnce*(
     let clearStart = xStart
 
     # Ensure visibleChunk length does not exceed terminal width
-    let clearLen = min(visibleChunk.len, width - clearStart)
+    let clearLen = min(displayWidth(visibleChunk), width - clearStart)
 
     # Clear only the portion where the text will be displayed
     clearLineForScroll(clearStart, clearLen, width, indentLevel + 1)
 
     # Position cursor and write the text
-    setCursorPos(clearStart, 2)
+    setCursorPos(clearStart, RowNowPlaying)
     stdout.styledWrite(fgCyan, visibleChunk)
     stdout.flushFile()
 

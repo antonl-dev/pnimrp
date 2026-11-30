@@ -201,7 +201,11 @@ proc handleMenu*(
 
         while true:
             try:
-                var keyTimeout = int32.high
+                if appState.checkTerminalResize():
+                    inc appState.currentMenuGen
+                    break
+
+                var keyTimeout: int32 = 250
                 when not defined(simple):
                     if pendingStatusFut != nil:
                         if not pendingStatusFut.finished and
@@ -264,7 +268,7 @@ proc handleMenu*(
                         activateSelectedItem(choosenItem)
                         break
                     else:
-                        showInvalidChoice()
+                        appState.showInvalidChoice()
 
                 of Key.V:
                     if isMainMenu:
@@ -288,7 +292,7 @@ proc handleMenu*(
                             )
                         break
                     else:
-                        showInvalidChoice()
+                        appState.showInvalidChoice()
 
                 of Key.N:
                     if isMainMenu: # Only allow Notes in the main menu
@@ -296,7 +300,7 @@ proc handleMenu*(
                         appState.showNotes()
                         break
                     else:
-                        showInvalidChoice()
+                        appState.showInvalidChoice()
 
                 of Key.U:
                     inc appState.currentMenuGen
@@ -309,7 +313,7 @@ proc handleMenu*(
                         returnToParent = true
                         break
                     else:
-                        showInvalidChoice()
+                        appState.showInvalidChoice()
 
                 of Key.S:
                     appState.chooseForMe = true
@@ -322,7 +326,7 @@ proc handleMenu*(
                     discard
 
                 else:
-                    showInvalidChoice()
+                    appState.showInvalidChoice()
 
             except IndexDefect:
                 warn "IndexDefect, did you fill too much stations?"
