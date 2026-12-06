@@ -14,3 +14,5 @@ findDead/findDead
 history.txt
 __pycache__/
 *.py[cod]
+*.deb
+build-deb/

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PNimRP Radio Player
+GenericName=Terminal Internet Radio Player
+Comment=Lightweight terminal internet radio player with 2200+ curated stations
+Exec=pnimrp
+Icon=audio-x-generic
+Terminal=true
+Categories=AudioVideo;Audio;Player;ConsoleOnly;
+Keywords=radio;streaming;mpv;terminal;music;
