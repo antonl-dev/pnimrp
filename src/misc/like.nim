@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 import
-    terminal, times,
+    os, terminal, times,
 
     ../utils/utils,
     ../audio/mpv/player
@@ -30,7 +30,7 @@ proc appendToFileReUsable(filen: string, config: MenuConfig, isLike: bool,
         stdout.flushFile()
 
 template appendToLikedSongs*(appState: AppState, config: MenuConfig) =
-    appendToFileReUsable("likedSongs.txt", config, isLike = true, appState)
+    appendToFileReUsable(getPnimrpDataDir() / "likedSongs.txt", config, isLike = true, appState)
 
 template appendToHistory*(appState: AppState, config: MenuConfig) =
-    appendToFileReUsable("history.txt", config, isLike = false, appState)
+    appendToFileReUsable(getPnimrpDataDir() / "history.txt", config, isLike = false, appState)

@@ -6,7 +6,8 @@ import
       player,
       libmpv
     ],
-    ../audio/audio
+    ../audio/audio,
+    ../utils/assetsfs
 
 template milSecToSec(ms: int): float = ms / 1000
 
@@ -19,8 +20,7 @@ proc warnBell* =
     var handle = initAudio()
 
     try:
-        let assetsDir = getAppDir() / "assets"
-        let bellPath = assetsDir / "config" / "sounds" / "bell.ogg"
+        let bellPath = getBellAudioPath()
 
         handle.setAllyOptions()
         handle.allocateJob("file://" & absolutePath bellPath)

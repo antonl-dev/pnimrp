@@ -12,14 +12,13 @@ import
 
     utilstypes,
     uiutils,
-    jsonutils
+    jsonutils,
+    assetsfs
 
 let appDir* = getAppDir()
 
 proc checkIfCacheDirExistElseCreate* =
-    let statusCache = appDir / ".statuscache"
-    if not dirExists statusCache:
-        createDir statusCache
+    discard getPnimrpCacheDir()
 
 proc validateLengthStationName*(result: seq[string], filePath: string,
         maxLength: int = MaxStationNameLength) =
@@ -83,6 +82,9 @@ template debug*: bool =
 
 export #jsonutils
     loadCategories, loadStations, loadQuotes
+
+export #assetsfs
+    getPnimrpCacheDir, getPnimrpDataDir, resolveAssetsDir, getBellAudioPath
 
 export #uiutils
     getSymbol, terminalSupportsEmoji, currentStatusEmoji,

@@ -35,8 +35,8 @@ using
 proc getCacheJsonFileNameWithPath(sectionName: var string) =
     sectionName[0] = sectionName[0].toLowerAscii()
     sectionName = sectionName & ".cache.json"
-    sectionName = appDir / ".statuscache" / sectionName
-        #Arab -> arab -> arab.cache.json -> path/to/<>
+    sectionName = getPnimrpCacheDir() / sectionName
+        #Arab -> arab -> arab.cache.json -> ~/.cache/pnimrp/<>
 
 proc removeOldCacheForJson(statuscontext) =
     var filePathNameExt = statuscontext.sectionName

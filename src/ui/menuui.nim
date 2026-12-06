@@ -38,7 +38,7 @@ proc say*(
 
 proc showQuotes*(configDir: string = "") =
     let quotesPath = (if configDir != "": configDir /
-            "qoute.json" else: getAppDir() / "assets" / "config" / "qoute.json")
+            "qoute.json" else: resolveAssetsDir() / "config" / "qoute.json")
     let quotesData = loadQuotes(quotesPath)
     let rand = rand(0 .. quotesData.quotes.high)
 
