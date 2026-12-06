@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - '[0-9].*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-linux-x86_64:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Nim
+        uses: jiro4989/setup-nim-action@v1
+        with:
+          nim-version: 'stable'
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmpv-dev dpkg
+
+      - name: Build standalone uncompressed binary (x86_64 glibc)
+        run: |
+          nim c -d:embedAssets pnimrp.nim
+          cp pnimrp pnimrp-linux-x86_64
+          chmod +x pnimrp-linux-x86_64
+
+      - name: Build Debian package (.deb)
+        run: |
+          RAW_VER="${GITHUB_REF_NAME#v}"
+          if [ -z "$RAW_VER" ] || [ "$RAW_VER" = "main" ]; then
+            RAW_VER="0.2.0"
+          fi
+          make deb VERSION="$RAW_VER"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            pnimrp-linux-x86_64
+            pnimrp_*.deb
