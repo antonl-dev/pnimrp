@@ -2,7 +2,7 @@
 # equalizer.nim - Audio Equalizer & Preset Manager
 
 import json, os, strutils, tables
-import ../utils/utilstypes
+import ../utils/[utilstypes, assetsfs]
 
 export IsoBands
 
@@ -47,11 +47,11 @@ proc toFilterString*(preset: EqPreset): string =
 proc loadEqualizerConfig*(configPath: string): EqualizerConfig =
     ## Loads equalizer presets from JSON configuration file with robust fallbacks.
     result = defaultEqualizerConfig()
-    if not fileExists(configPath):
+    if not assetFileExists(configPath):
         return result
 
     try:
-        let root = parseFile(configPath)
+        let root = parseJson(readAssetFile(configPath))
         if root.hasKey("enabled"):
             result.enabled = root["enabled"].getBool(true)
 

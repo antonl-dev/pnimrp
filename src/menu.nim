@@ -230,10 +230,10 @@ proc handleMenu*(
                 template activateSelectedItem(choosenItem: int) {.dirty.} =
                     inc appState.currentMenuGen
                     let selectedPath = paths[choosenItem]
-                    if dirExists(selectedPath):
+                    if assetDirExists(selectedPath):
                         directoryHandlerHM(items)
 
-                    elif fileExists(selectedPath) and selectedPath.endsWith(".json"):
+                    elif assetFileExists(selectedPath) and selectedPath.endsWith(".json"):
                         jsonFileHandlerHM(items)
 
                     else:

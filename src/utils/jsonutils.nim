@@ -2,35 +2,14 @@
 import
     os, strutils,
 
-    utilstypes
+    utilstypes,
+    assetsfs
 
 when defined(useJsmn):
     import ../json/jsmn
 
-proc loadCategories*(baseDir = getAppDir() / "assets"): tuple[names, paths: seq[string]] =
-    result = (names: newSeqOfCap[string](32), paths: newSeqOfCap[string](32))
-
-    let nativePath = baseDir / "*".unixToNativePath
-
-    for file in walkFiles(nativePath):
-        let filename = file.extractFilename
-
-        if filename == "qoute.json":
-            continue
-
-        let name = filename.changeFileExt("").capitalizeAscii
-        result.names.add(name)
-        result.paths.add(file)
-
-    for dir in walkDirs(nativePath):
-        let name = dir.extractFilename & DirSep
-        if name == "config/": continue
-
-        when defined(release) or defined(danger):
-            if name == "deadStation/": continue
-
-        result.names.add(name)
-        result.paths.add(dir)
+proc loadCategories*(baseDir = resolveAssetsDir()): tuple[names, paths: seq[string]] =
+    return listAssetCategories(baseDir)
 
 
 when defined(useJsmn):

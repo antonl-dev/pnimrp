@@ -29,9 +29,9 @@ const
 
 template assertAssetNotFound(asset: string, isDir = true) =
     when isDir:
-        let status = dirExists(asset)
+        let status = assetDirExists(asset)
     else:
-        let status = fileExists(asset)
+        let status = assetFileExists(asset)
     if not status:
         error "Assets directory/file not found: " & asset
 
@@ -68,7 +68,10 @@ proc cleanup() =
     if gAppState != nil:
         gAppState.stderrState.restoreStderr()
     echo ""
-    showQuotes()
+    if gAppState != nil:
+        showQuotes(gAppState.configDir)
+    else:
+        showQuotes()
     echo "Thank you for using " & AppName
 
 proc handleInterrupt() {.noconv.} =
@@ -91,7 +94,7 @@ proc main() =
             error "please run within terminal!"
             quit QuitFailure
 
-    let assetsDir = getAppDir() / "assets"
+    let assetsDir = resolveAssetsDir()
     let stationsDir = assetsDir / "stations"
     let configDir = assetsDir / "config"
 

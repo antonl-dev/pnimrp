@@ -84,7 +84,9 @@ export #jsonutils
     loadCategories, loadStations, loadQuotes
 
 export #assetsfs
-    getPnimrpCacheDir, getPnimrpDataDir, resolveAssetsDir, getBellAudioPath
+    getPnimrpCacheDir, getPnimrpDataDir, resolveAssetsDir,
+    isEmbeddedAssets, assetFileExists, assetDirExists,
+    readAssetFile, listAssetCategories, getBellAudioPath
 
 export #uiutils
     getSymbol, terminalSupportsEmoji, currentStatusEmoji,

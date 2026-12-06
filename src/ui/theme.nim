@@ -10,7 +10,7 @@ import
 
 proc loadThemeConfig*(configPath: string): ThemeConfig =
     try:
-        let jsonData = parseFile(configPath)
+        let jsonData = parseJson(readAssetFile(configPath))
         result.themes = initTable[string, Theme]()
 
         for themeName, themeData in jsonData["themes"]:

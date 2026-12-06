@@ -2,10 +2,10 @@
 import json
 from ../link/linkbase import normalizeUrl
 
-import utilstypes
+import utilstypes, assetsfs
 
 proc loadStationStdLib*(filePath: string): tuple[names, urls: seq[string], streams: seq[seq[StreamInfo]]] =
-    let jsonData = parseJson(readFile(filePath))
+    let jsonData = parseJson(readAssetFile(filePath))
 
     if not jsonData.hasKey("stations"):
         raise newException(JSONParseError, "Missing 'stations' key in JSON file.")
@@ -79,7 +79,7 @@ proc loadStationStdLib*(filePath: string): tuple[names, urls: seq[string], strea
 proc loadQuotesStdLib*(filePath: string): QuoteData =
     ## Loads and validates quotes from a JSON file.
     ## Raises `UIError` if the quote data is invalid.
-    let jsonData = parseJson(readFile(filePath))
+    let jsonData = parseJson(readAssetFile(filePath))
 
     # Check if the JSON is an object (for the new format)
     if jsonData.kind != JObject:
