@@ -165,6 +165,7 @@ type
         lastStationIdx*: int
         currentMenuGen*: int
         favorites*: seq[FavoriteStation]
+        radioBrowserHost*: string
 
         # UI and terminal state
         termWidth*: int

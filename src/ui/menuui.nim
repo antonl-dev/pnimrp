@@ -215,7 +215,8 @@ proc displayMenu*(
     isMainMenu = false,
     isPlayerUI = false,
     isHandlingJSON = false,
-    selectedIdx: int = 0
+    selectedIdx: int = 0,
+    isFavorites: bool = false
 ) =
     ## Displays menu options in a formatted multi-column layout.
     updateTermWidth(appState)
@@ -264,7 +265,7 @@ proc displayMenu*(
     currentY += 1 #increment after second separator
 
     # Display the footer options
-    let footerOptions = getFooterOptions(isMainMenu, isPlayerUI) # Pass isPlayerUI here
+    let footerOptions = getFooterOptions(isMainMenu, isPlayerUI, isFavorites)
     say(footerOptions, fgYellow, xOffset = max(0, (appState.termWidth -
             displayWidth(footerOptions)) div 2))
     currentY += 1
@@ -283,7 +284,8 @@ proc drawMenu*(
     isMainMenu = false,
     isPlayerUI = false,
     isHandlingJSON = false,
-    selectedIdx: int = 0
+    selectedIdx: int = 0,
+    isFavorites: bool = false
 ) =
     ## Draws a complete menu with header and options.
     clear()
@@ -300,7 +302,8 @@ proc drawMenu*(
           isMainMenu = isMainMenu,
           isPlayerUI = isPlayerUI,
           isHandlingJSON = isHandlingJSON,
-          selectedIdx = selectedIdx
+          selectedIdx = selectedIdx,
+          isFavorites = (section == "Favorites")
         )
 
 proc showFooter*(
@@ -379,7 +382,8 @@ proc showHelp*(appState: AppState) =
    [R] Return to menu  [Q] Quit application
 3. Menu shortcuts:
    [U] / [?] Help      [N] Notes (main menu)
-   [V] Favorites       [S] I'm Feeling Lucky
+   [V] Favorites       [X/Del] Unfavorite (in Favorites)
+   [O] Online search   [S] I'm Feeling Lucky
    [Tab] Inline search / filter menu items"""
     appState.showInfoDialog("Help", helpContent)
 
@@ -480,6 +484,74 @@ proc tabSearchMenu*(appState: AppState, items: seq[string], selectedIdx: var int
             if ord(k) >= 32 and ord(k) <= 126:
                 query.add(char(ord(k)))
                 matchIdx = 0
+
+proc promptOnlineSearch*(appState: AppState): tuple[cancelled: bool, mode: int, query: string] =
+    ## Prompts the user for Radio-Browser search mode (Name/Genre/Country) and query on toastY.
+    result = (cancelled: true, mode: 0, query: "")
+    let promptY = min(appState.toastY, max(1, terminalHeight() - 1))
+
+    defer:
+        setCursorPos(0, promptY)
+        eraseLine()
+        hideCursor()
+        stdout.flushFile()
+
+    # Step 1: Pick search mode
+    setCursorPos(0, promptY)
+    eraseLine()
+    setCursorXPos(MenuColOffset)
+    stdout.styledWrite(fgYellow, "Online Search: ", fgGreen, "[1] Name  [2] Genre  [3] Country  ", fgWhite, "[Esc:Cancel]")
+    stdout.flushFile()
+
+    var chosenMode = -1
+    while true:
+        let k = getKeyWithTimeout(int32.high)
+        case k
+        of Key.Escape:
+            return
+        of Key.One:
+            chosenMode = 0
+            break
+        of Key.Two:
+            chosenMode = 1
+            break
+        of Key.Three:
+            chosenMode = 2
+            break
+        else:
+            continue
+
+    # Step 2: Type search term
+    let modeLabel = case chosenMode
+        of 0: "Station Name"
+        of 1: "Genre/Tag"
+        else: "Country"
+    var query = ""
+    showCursor()
+
+    while true:
+        setCursorPos(0, promptY)
+        eraseLine()
+        setCursorXPos(MenuColOffset)
+        stdout.styledWrite(fgYellow, modeLabel & ": ", fgCyan, query)
+        stdout.styledWrite(fgWhite, "  [Enter:Search Esc:Cancel]")
+        stdout.flushFile()
+
+        let k = getKeyWithTimeout(int32.high)
+        case k
+        of Key.Escape:
+            return
+        of Key.Enter:
+            let trimmed = query.strip()
+            if trimmed.len > 0:
+                return (cancelled: false, mode: chosenMode, query: trimmed)
+            return
+        of Key.Backspace:
+            if query.len > 0:
+                query.setLen(query.len - 1)
+        else:
+            if ord(k) >= 32 and ord(k) <= 126:
+                query.add(char(ord(k)))
 
 proc exit*(ctx: ptr Handle, isPaused: bool) =
     showExitMessage()

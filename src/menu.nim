@@ -31,6 +31,7 @@ import
 when not defined(simple):
     import
         asyncdispatch, times,
+        api/radiob,
         ui/[
           stationstatus,
         ],
@@ -179,10 +180,14 @@ proc handleMenu*(
     ## Handles a generic menu for station selection or main category selection.
     ## Supports both directories and JSON files.
     let resolvedBaseDir = (if baseDir == "": appState.stationsDir else: baseDir)
+    var curItems = items
+    var curPaths = paths
     var selectedIdx = 0
     while true:
-        if selectedIdx >= items.len:
-            selectedIdx = max(0, items.len - 1)
+        if curItems.len == 0:
+            break
+        if selectedIdx >= curItems.len:
+            selectedIdx = max(0, curItems.len - 1)
         var returnToParent = false
         clear()
         appState.drawHeader()
@@ -190,7 +195,7 @@ proc handleMenu*(
         # Display the menu
         appState.drawMenu(
           section,
-          items,
+          curItems,
           isMainMenu = isMainMenu,
           isPlayerUI = false,
           isHandlingJSON = isHandlingJSON(handleMenuIsHandling),
@@ -198,7 +203,7 @@ proc handleMenu*(
         ) # Pass isPlayerUI here
 
         when not defined(simple):
-            var pendingStatusFut = items.statusCacheHandlerHM(
+            var pendingStatusFut = curItems.statusCacheHandlerHM(
                     handleMenuIsHandling, appState)
             var spinnerState = 0
             let statusCheckStart = getTime()
@@ -229,16 +234,16 @@ proc handleMenu*(
                             stdout.flushFile()
                             pendingStatusFut = nil
 
-                let key = appState.chooseForMeOrChooseYourself(items.len, items, paths,
+                let key = appState.chooseForMeOrChooseYourself(curItems.len, curItems, curPaths,
                         isHandlingJSON(handleMenuIsHandling), timeoutMs = keyTimeout)
                 template activateSelectedItem(choosenItem: int) {.dirty.} =
                     inc appState.currentMenuGen
-                    let selectedPath = paths[choosenItem]
+                    let selectedPath = curPaths[choosenItem]
                     if assetDirExists(selectedPath):
-                        directoryHandlerHM(items)
+                        directoryHandlerHM(curItems)
 
                     elif assetFileExists(selectedPath) and selectedPath.endsWith(".json"):
-                        jsonFileHandlerHM(items)
+                        jsonFileHandlerHM(curItems)
 
                     else:
                         # Treat as a station URL and play directly
@@ -247,7 +252,7 @@ proc handleMenu*(
                           ctx: appState.audioCtx,
                           currentSection: section,
                           currentSubsection: "",
-                          stationName: items[choosenItem],
+                          stationName: curItems[choosenItem],
                           stationUrl: selectedPath,
                           streams: stStreams,
                           currentStreamIdx: 0
@@ -259,14 +264,14 @@ proc handleMenu*(
                 of Key.None:
                     continue
                 of Key.Tab:
-                    let pickedIdx = appState.tabSearchMenu(items, selectedIdx)
-                    if pickedIdx >= 0 and pickedIdx < items.len:
+                    let pickedIdx = appState.tabSearchMenu(curItems, selectedIdx)
+                    if pickedIdx >= 0 and pickedIdx < curItems.len:
                         let choosenItem = pickedIdx
                         activateSelectedItem(choosenItem)
                         break
 
                 of Key.Enter:
-                    if selectedIdx >= 0 and selectedIdx < items.len:
+                    if selectedIdx >= 0 and selectedIdx < curItems.len:
                         let choosenItem = selectedIdx
                         activateSelectedItem(choosenItem)
                         break
@@ -274,9 +279,61 @@ proc handleMenu*(
                 of Key.One .. Key.Nine, Key.A .. Key.M:
                     let choosenItem = ordinalizeKeyForIndx()
 
-                    if choosenItem >= 0 and choosenItem < items.len:
+                    if choosenItem >= 0 and choosenItem < curItems.len:
                         activateSelectedItem(choosenItem)
                         break
+                    else:
+                        appState.showInvalidChoice()
+
+                of Key.O:
+                    when not defined(simple):
+                        if isMainMenu:
+                            let req = appState.promptOnlineSearch()
+                            if not req.cancelled:
+                                let row = min(appState.toastY, max(1, terminalHeight() - 1))
+                                setCursorPos(0, row)
+                                eraseLine()
+                                setCursorXPos(MenuColOffset)
+                                stdout.styledWrite(fgYellow, "Searching Radio-Browser for '" & req.query & "'...")
+                                stdout.flushFile()
+
+                                let sMode = case req.mode
+                                    of 0: smName
+                                    of 1: smTag
+                                    else: smCountry
+                                let res = searchOnlineStations(sMode, req.query, appState.radioBrowserHost)
+                                setCursorPos(0, row)
+                                eraseLine()
+                                stdout.flushFile()
+
+                                if res.names.len == 0:
+                                    appState.showToast("No stations found for '" & req.query & "'.", fgRed)
+                                else:
+                                    inc appState.currentMenuGen
+                                    appState.handleMenu(
+                                      "Online: " & req.query,
+                                      res.names,
+                                      res.urls,
+                                      res.streams,
+                                      isMainMenu = false,
+                                      baseDir = resolvedBaseDir,
+                                      handleMenuIsHandling = hmIsHandlingJson,
+                                    )
+                                    break
+                        else:
+                            appState.showInvalidChoice()
+                    else:
+                        appState.showInvalidChoice()
+
+                of Key.X, Key.Delete:
+                    if section == "Favorites" and selectedIdx >= 0 and selectedIdx < curItems.len:
+                        if appState.removeFavoriteAt(selectedIdx):
+                            curItems.delete(selectedIdx)
+                            curPaths.delete(selectedIdx)
+                            appState.showToast("Removed from Favorites.", fgYellow, delayMs = 500)
+                            if curItems.len == 0:
+                                returnToParent = true
+                            break
                     else:
                         appState.showInvalidChoice()
 
@@ -333,25 +390,25 @@ proc handleMenu*(
                     break
 
                 of Key.Up, Key.Down, Key.Left, Key.Right:
-                    if items.len > 0:
+                    if curItems.len > 0:
                         let prevIdx = selectedIdx
-                        let (numCols, _, _) = calculateColumnLayout(items, appState.termWidth)
-                        let perCol = (items.len + numCols - 1) div numCols
+                        let (numCols, _, _) = calculateColumnLayout(curItems, appState.termWidth)
+                        let perCol = (curItems.len + numCols - 1) div numCols
                         case key
                         of Key.Up:
-                            selectedIdx = (selectedIdx - 1 + items.len) mod items.len
+                            selectedIdx = (selectedIdx - 1 + curItems.len) mod curItems.len
                         of Key.Down:
-                            selectedIdx = (selectedIdx + 1) mod items.len
+                            selectedIdx = (selectedIdx + 1) mod curItems.len
                         of Key.Left:
                             if selectedIdx - perCol >= 0:
                                 selectedIdx -= perCol
                         of Key.Right:
-                            if selectedIdx + perCol < items.len:
+                            if selectedIdx + perCol < curItems.len:
                                 selectedIdx += perCol
                         else:
                             discard
                         if prevIdx != selectedIdx:
-                            appState.drawMenuSelectionHighlight(items, prevIdx, selectedIdx)
+                            appState.drawMenuSelectionHighlight(curItems, prevIdx, selectedIdx)
 
                 of Key.Mouse:
                     discard

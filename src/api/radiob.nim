@@ -1,127 +1,175 @@
-import
-    net, httpclient, uri,
-    json, strutils, std/cmdline
+# SPDX-License-Identifier: MPL-2.0
+# radiob.nim - Live Radio-Browser API client with mirror discovery & stream grouping
 
-const apiEndPoint = "https://all.api.radio-browser.info/"
-const maxStationCap = 20
+when not defined(simple):
+    import
+        net, httpclient, uri, json,
+        strutils, random, tables, algorithm,
+        ../utils/utilstypes
 
-proc sanitizeEscapedQuotesFromRB(str: string): string =
-    var tempStr = str
-    tempStr.removePrefix("\"")
-    tempStr.removeSuffix("\"")
-    return tempStr
+    from ../link/linkbase import normalizeUrl
 
-template debug: bool =
-    not(
-        defined(release) or
-        defined(danger)
-    ) or
-    defined(debug)
+    type
+        SearchMode* = enum
+            smName = "name"
+            smTag = "tag"
+            smCountry = "country"
 
-template didFindInStr(res: int): bool = res != -1
+    const
+        FallbackHosts = [
+            "de1.api.radio-browser.info",
+            "de2.api.radio-browser.info",
+            "at1.api.radio-browser.info",
+            "fr1.api.radio-browser.info",
+            "nl1.api.radio-browser.info",
+            "fi1.api.radio-browser.info"
+        ]
+        UserAgentStr = "pnimrp/0.3"
 
-func sanitizeStationName(str: string): string =
-    var tempStr = str
-    var findFoundAtThisIndex: int = -1
-    var charToStartSearchingFrom: int
-    while true:
-        findFoundAtThisIndex = tempStr.find('_',
-                start = charToStartSearchingFrom)
-        if findFoundAtThisIndex.didFindInStr():
-            tempStr.delete(findFoundAtThisIndex .. findFoundAtThisIndex)
-            charToStartSearchingFrom = findFoundAtThisIndex
-        else: break
-    return tempStr
+    proc makeClient(timeoutMs: int = 6000): HttpClient =
+        newHttpClient(
+            timeout = timeoutMs,
+            sslContext = newContext(verifyMode = CVerifyNone),
+            userAgent = UserAgentStr
+        )
 
-template skipThisLoopIfTooLong =
-    if ($name in nameItems):
-        echo "skipped reason name in arr: ", name
-        echo "url: ", url
-        echo "---"
-        continue
+    proc discoverRadioBrowserHost*(): string =
+        ## Discovers and verifies a working Radio-Browser API mirror.
+        var hosts: seq[string] = @[]
+        let client = makeClient(4000)
+        defer: client.close()
 
-    if ($url in urlItems):
-        echo "skipped reason url in arr: ", url
-        echo "name url: ", name
-        echo "---"
-        continue
+        try:
+            let body = client.getContent("https://all.api.radio-browser.info/json/servers")
+            let arr = parseJson(body)
+            if arr.kind == JArray:
+                for item in arr:
+                    let h = item.getOrDefault("name").getStr("").strip()
+                    if h.len > 0 and h notin hosts:
+                        hosts.add(h)
+        except Exception:
+            discard
 
-    if (name.getStr.len > 40):
-        echo "skipped name too long: ", name
-        echo "skipped reason in arr url: ", url
-        echo "---"
-        continue
+        if hosts.len == 0:
+            for h in FallbackHosts:
+                hosts.add(h)
 
-    if url.getStr.len > 70:
-        echo "skpped url too long: ", url
-        echo "---"
-        continue
-    echo "end-------------------------------"
+        randomize()
+        hosts.shuffle()
 
-proc getStyleToProcessFromFileName(fileName: string): string =
-    var styleFromFilename = fileName
-    styleFromFileName.removeSuffix(".json")
-    result = styleFromFilename
+        for h in hosts:
+            try:
+                let pingClient = makeClient(3500)
+                defer: pingClient.close()
+                let resp = pingClient.getContent("https://" & h & "/json/stats")
+                if resp.len > 0:
+                    return "https://" & h
+            except Exception:
+                continue
 
-proc apiRequest(client: HttpClient, styleToProcess: string): string =
-    let encodedStyleToProcess = encodeUrl(styleToProcess, usePlus = false)
-    client.getContent(
-        apiEndPoint &
-        "json/stations/bytag/" &
-        encodedStyleToProcess &
-        "?" &
-        "order=votes" & "&" &
-        "reverse=true" & "&" &
-        "hidebroken=true" & "&" &
-        "limit=70" & "&" &
-        "lastcheckok=1"
-    )
+        return "https://" & FallbackHosts[0]
 
-proc constructExpectedJsonFromNamesAndUrlItem(nameItems, urlItems: seq[string]): string =
-    var jsonObject = %* {"stations": {}}
-    var stationList = newJObject()
+    proc toTitleCaseWords(s: string): string =
+        ## Title-cases words separated by spaces or hyphens (for Radio-Browser country queries).
+        var words = s.strip().splitWhitespace()
+        for wi in 0 ..< words.len:
+            var parts = words[wi].split('-')
+            for pi in 0 ..< parts.len:
+                if parts[pi].len > 0:
+                    parts[pi] = toUpperAscii($parts[pi][0]) & toLowerAscii(parts[pi][1 ..^ 1])
+            words[wi] = parts.join("-")
+        result = words.join(" ")
 
-    var cleanedStationName, cleanedStationUrl: string
-    for key in 0 .. nameItems.len - 1:
-        cleanedStationName = nameItems[key].sanitizeEscapedQuotesFromRB().sanitizeStationName()
-        cleanedStationUrl = urlItems[key].sanitizeEscapedQuotesFromRB()
-        stationList[cleanedStationName] = %* cleanedStationUrl
+    proc cleanStationName(raw: string): string =
+        result = raw.strip().replace("_", " ").replace("!", "").replace("\t", " ").replace("\n", " ")
+        while "  " in result:
+            result = result.replace("  ", " ")
+        if result.len > MaxStationNameLength:
+            result = result[0 ..< MaxStationNameLength].strip()
 
-    jsonObject["stations"] = stationList
-    return jsonObject.pretty
+    proc searchOnlineStations*(
+        mode: SearchMode,
+        query: string,
+        cachedHost: var string,
+        maxResults: int = 20
+    ): tuple[names, urls: seq[string], streams: seq[seq[StreamInfo]]] =
+        ## Searches Radio-Browser live, filters tag-spam, and groups multi-bitrate streams.
+        result = (names: @[], urls: @[], streams: @[])
+        var cleanQuery = query.strip()
+        if cleanQuery.len == 0:
+            return
+        if mode == smCountry:
+            cleanQuery = toTitleCaseWords(cleanQuery)
 
-proc getFormattingJsonFromFileName*(fileName: string): string =
-    let client = newHttpClient(
-        sslContext = newContext(verifyMode = CVerifyNone),
-        userAgent = "pnimrp/0.1"
-    )
+        if cachedHost.len == 0:
+            cachedHost = discoverRadioBrowserHost()
 
-    var name, url: JsonNode
-    var nameItems, urlItems: seq[string]
+        let encodedQ = encodeUrl(cleanQuery, usePlus = false)
+        let paramName = $mode
+        let apiUrl = cachedHost & "/json/stations/search?" &
+            paramName & "=" & encodedQ &
+            "&limit=100&order=clickcount&reverse=true&hidebroken=true&lastcheckok=1"
 
-    let styleToGoGet = getStyleToProcessFromFileName(fileName)
-    let resultJson = client.apiRequest(styleToGoGet).parseJson()
+        var rawJson = ""
+        let client = makeClient(8000)
+        try:
+            rawJson = client.getContent(apiUrl)
+        except Exception:
+            # Mirror might have gone stale; rediscover once and retry
+            cachedHost = discoverRadioBrowserHost()
+            let retryUrl = cachedHost & "/json/stations/search?" &
+                paramName & "=" & encodedQ &
+                "&limit=100&order=clickcount&reverse=true&hidebroken=true&lastcheckok=1"
+            try:
+                rawJson = client.getContent(retryUrl)
+            except Exception:
+                client.close()
+                return
+        client.close()
 
-    for station in 0 .. (resultJson.len - 1):
-        if nameItems.len == maxStationCap: break
-        name = resultJson[station]["name"]
-        url = resultJson[station]["url"]
+        var parsed: JsonNode
+        try:
+            parsed = parseJson(rawJson)
+        except Exception:
+            return
+        if parsed.kind != JArray:
+            return
 
-        when not defined(release) or not defined(danger):
-            skipThisLoopIfTooLong()
-        nameItems.add ($name).sanitizeStationName()
+        var grouped = initOrderedTable[string, seq[StreamInfo]]()
+        var seenUrls = initTable[string, bool]()
 
-        urlItems.add $url
+        for item in parsed:
+            if item.kind != JObject: continue
+            let rawName = item.getOrDefault("name").getStr("")
+            let name = cleanStationName(rawName)
+            if name.len == 0: continue
 
-    return constructExpectedJsonFromNamesAndUrlItem(nameItems, urlItems)
+            if mode == smTag:
+                let tags = item.getOrDefault("tags").getStr("")
+                if tags.len > 0 and tags.split(',').len > 16:
+                    continue
 
-when isMainModule:
-    let paramList = commandLineParams()
-    var fileName: string
-    try:
-        fileName = paramList[0]
-    except IndexDefect:
-        stderr.writeLine "please enter genre next time"
-        echo "selecting default.."
+            var sUrl = item.getOrDefault("url_resolved").getStr("").strip()
+            if sUrl.len == 0:
+                sUrl = item.getOrDefault("url").getStr("").strip()
+            if sUrl.len == 0: continue
+            sUrl = normalizeUrl(sUrl)
 
-    echo getFormattingJsonFromFileName(fileName)
+            let baseUrl = sUrl.split('?')[0]
+            if seenUrls.hasKey(baseUrl): continue
+            seenUrls[baseUrl] = true
+
+            let bitrate = item.getOrDefault("bitrate").getInt(0)
+            let info = StreamInfo(url: sUrl, bitrate: bitrate, codec: "", region: "")
+
+            if grouped.hasKey(name):
+                grouped[name].add(info)
+            elif grouped.len < maxResults:
+                grouped[name] = @[info]
+
+        for name, stList in grouped.pairs:
+            var sortedList = stList
+            sortedList.sort(proc(a, b: StreamInfo): int = cmp(b.bitrate, a.bitrate))
+            result.names.add(name)
+            result.urls.add(sortedList[0].url)
+            result.streams.add(sortedList)

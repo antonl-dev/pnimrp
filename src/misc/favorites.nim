@@ -63,3 +63,10 @@ proc toggleFavorite*(appState: AppState, name, url: string): bool =
     appState.favorites.add(FavoriteStation(name: name, url: url))
     appState.saveFavorites()
     return true
+
+proc removeFavoriteAt*(appState: AppState, idx: int): bool =
+    if appState == nil or idx < 0 or idx >= appState.favorites.len:
+        return false
+    appState.favorites.delete(idx)
+    appState.saveFavorites()
+    return true
