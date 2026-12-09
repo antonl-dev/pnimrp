@@ -14,6 +14,7 @@ else:
 
 type StderrState* = object
     originalStderrFd: cint
+    isSuppressed: bool
 
 template error(str: cstring) = stderr.writeLine str
 
@@ -45,30 +46,32 @@ template cE(status: cint) =
     checkError(status)
 
 proc initSuppressStderr*(state: var StderrState) =
+    if state.isSuppressed:
+        return
     state.originalStderrFd = c_dup(c_fileno(stderr))
 
     if state.originalStderrFd == -1:
         error("failed to save original stderr")
-        quit(QuitFailure)
+        return
 
     if c_freopen(NULL_DEVICE, "w", stderr) == nil:
+        discard c_close(state.originalStderrFd)
+        state.originalStderrFd = -1
         error("failed to suppress stderr")
-        quit(QuitFailure)
+        return
+    state.isSuppressed = true
 
 proc restoreStderr*(state: var StderrState) =
+    if not state.isSuppressed:
+        return
+    state.isSuppressed = false
     flushFile(stderr)
 
-    if c_dup2(state.originalStderrFd, c_fileno(stderr)) == -1:
-        error("failed to restore stderr")
-        quit(QuitFailure)
-
-    cE c_close(state.originalStderrFd)
-
-    if c_freopen(TERMINAL_DEVICE, "w", stderr) == nil:
-        error("failed to reopen stderr")
-        stdout.write "using stdout as fallback for stderr"
-
-        cE c_dup2(c_fileno(stdout), c_fileno(stderr))
+    if state.originalStderrFd != -1:
+        if c_dup2(state.originalStderrFd, c_fileno(stderr)) == -1:
+            discard c_freopen(TERMINAL_DEVICE, "w", stderr)
+        discard c_close(state.originalStderrFd)
+        state.originalStderrFd = -1
 
 when isMainModule:
     var state: StderrState

@@ -22,6 +22,7 @@ when compileOption("profiler"):
     import std/nimprof
 
 var gAppState: AppState
+var gCleanedUp = false
 
 const
     AppName = "Poor Man's Radio Player" # Name of the application
@@ -62,6 +63,9 @@ proc showBanner() =
 
 proc cleanup() =
     ## Performs cleanup tasks on application exit, such as restoring the cursor.
+    if gCleanedUp:
+        return
+    gCleanedUp = true
     try: illwillDeinit()
     except IllwillError: discard
 
