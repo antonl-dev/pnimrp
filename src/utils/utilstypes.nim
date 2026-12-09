@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 import
-    times, terminal, tables,
+    os, times, terminal, tables,
 
     ../audio/mpv/libmpv,
     ../ui/hidestderr
@@ -197,7 +197,7 @@ proc newAppState*(
       animationFrame: 0,
       lastAnimationUpdate: now(),
       startingX: 0,
-      terminalSupportsEmoji: (when defined(noEmoji): false else: true),
+      terminalSupportsEmoji: (when defined(noEmoji): false else: getEnv("TERM") != "linux"),
       equalizerConfig: EqualizerConfig(
         enabled: true,
         activePreset: "flat",
