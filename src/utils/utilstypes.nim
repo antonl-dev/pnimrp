@@ -124,6 +124,16 @@ const
     RowBotBorder* = 6
     RowToast* = 7
 
+    MenuColOffset* = 5
+    MenuHeaderRows* = 3
+    MenuItemsStartRow* = MenuHeaderRows + 2
+    MenuSpinnerOffsetX* = 3
+    MenuSpinnerRow* = MenuHeaderRows
+    PlayerRetryCol* = 4
+    PlayerRetryRow* = RowToast
+    NoticeOffsetFromBottom* = 5
+    BadFileHintOffsetFromBottom* = 4
+
 type
     FavoriteStation* = object
         name*: string

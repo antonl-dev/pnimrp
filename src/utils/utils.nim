@@ -56,12 +56,12 @@ proc truncateMe*(str: string, width: int = terminalWidth()): string =
         #1.65 good factor to stop nowplaying overflow, inc 1.65 if does
 
 proc initCheckingStationNotice* =
-    setCursorPos(0, terminalHeight() - 5)
+    setCursorPos(0, terminalHeight() - NoticeOffsetFromBottom)
     stdout.styledWrite fgYellow, "Checking stations... Please Wait"
     stdout.flushFile()
 
 proc finishCheckingStationNotice*(appState: AppState = nil) =
-    setCursorPos(0, terminalHeight() - 5)
+    setCursorPos(0, terminalHeight() - NoticeOffsetFromBottom)
     eraseLine()
     if appState != nil:
         appState.lastMenuSeparatorY = 0
@@ -99,6 +99,10 @@ export #utilstypes
     AppState, newAppState,
     RowHeader, RowTopSep, RowNowPlaying, RowStatus,
     RowBotSep, RowFooter, RowBotBorder, RowToast,
+    MenuColOffset, MenuHeaderRows, MenuItemsStartRow,
+    MenuSpinnerOffsetX, MenuSpinnerRow,
+    PlayerRetryCol, PlayerRetryRow,
+    NoticeOffsetFromBottom, BadFileHintOffsetFromBottom,
     QuoteData,
 
     UIError, JSONParseError, FileNotFoundError,

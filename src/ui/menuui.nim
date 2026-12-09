@@ -24,7 +24,7 @@ import commonui
 proc say*(
     message: string,
     color = fgYellow,
-    xOffset = 5,
+    xOffset = MenuColOffset,
     shouldEcho = true
 ) =
     if color in {fgBlue, fgGreen}:
@@ -132,10 +132,10 @@ proc drawMenuSelectionHighlight*(appState: AppState, options: MenuOptions,
         if idx < 0 or idx >= options.len: continue
         let col = idx div itemsPerColumn
         let row = idx mod itemsPerColumn
-        var xPos = 5
+        var xPos = MenuColOffset
         for i in 0 ..< col:
             xPos += maxColumnLengths[i] + spacing
-        let yPos = 5 + row
+        let yPos = MenuItemsStartRow + row
         let formattedOption = formatOptionText(options[idx], idx, maxColumnLengths[col], appState.termWidth)
         setCursorPos(xPos, yPos)
         writeMenuOptionStyled(formattedOption, isSel)
@@ -153,10 +153,10 @@ proc renderMenuOptions(
 
     updateTermWidth(appState)
 
-    var currentY = 5 # Starting Y coordinate (after header and category title)
+    var currentY = MenuItemsStartRow # Starting Y coordinate (after header and category title)
 
     for row in 0 ..< itemsPerColumn:
-        setCursorXPos(5)
+        setCursorXPos(MenuColOffset)
         for col in 0 ..< numColumns:
             let index = row + col * itemsPerColumn
             var extraOverflow = 0
@@ -222,8 +222,8 @@ proc displayMenu*(
 
     var options = options
 
-    # 1. Initialization (drawHeader already occupies rows 0..2)
-    var currentY = 3
+    # 1. Initialization (drawHeader occupies MenuHeaderRows)
+    var currentY = MenuHeaderRows
 
     # Draw the "Station Categories" section header
     let categoriesHeader = (
@@ -438,7 +438,7 @@ proc tabSearchMenu*(appState: AppState, items: seq[string], selectedIdx: var int
 
         setCursorPos(0, promptY)
         eraseLine()
-        setCursorXPos(5)
+        setCursorXPos(MenuColOffset)
         stdout.styledWrite(fgYellow, "Search: ", fgCyan, query)
 
         if matches.len > 0:

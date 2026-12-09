@@ -221,10 +221,10 @@ proc handleMenu*(
                                 discard
                             when defined(asynccheckspinner):
                                 spinnerState.spinLoadingSpinnerOnce(appState,
-                                        (appState.termWidth - 3, 3))
+                                        (appState.termWidth - MenuSpinnerOffsetX, MenuSpinnerRow))
                             keyTimeout = 50
                         else:
-                            setCursorPos(appState.termWidth - 3, 3)
+                            setCursorPos(appState.termWidth - MenuSpinnerOffsetX, MenuSpinnerRow)
                             stdout.write("   ")
                             stdout.flushFile()
                             pendingStatusFut = nil

@@ -35,7 +35,7 @@ proc editBadFileHint(config: MenuConfig, extraMsg = "") =
         if config.currentSubsection != "": config.currentSubsection
         else: config.currentSection
     )
-    setCursorPos(0, terminalHeight() - 4)
+    setCursorPos(0, terminalHeight() - BadFileHintOffsetFromBottom)
 
     warn("Failed to access station: " & config.stationName, delayMs = 0,
             dontRing = true)
@@ -249,7 +249,7 @@ proc handleIdleAndDisconnection*(
            wasTheStreamPlayingForSomeTime:
             ctx.allocateJob(config.stationUrl)
             streamInterruptRetryCount += 1
-            setCursorPos 4, 7
+            setCursorPos PlayerRetryCol, PlayerRetryRow
             stdout.write "retrying count "
             echo streamInterruptRetryCount
             if streamInterruptRetryCount mod 2 != 0:
