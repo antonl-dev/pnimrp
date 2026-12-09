@@ -407,15 +407,16 @@ proc findSearchMatches(items: seq[string], query: string): seq[int] =
             if cleanName.contains(q):
                 result.add(i)
 
-proc tabSearchMenu*(appState: AppState, items: seq[string]): int =
+proc tabSearchMenu*(appState: AppState, items: seq[string], selectedIdx: var int): int =
     ## Interactive inline search prompt triggered by Tab in menu screens.
-    ## Returns the selected item index, or -1 if cancelled.
+    ## Moves the menu highlight live as matches change. Returns selected index, or -1 if cancelled.
     if items.len == 0:
         return -1
 
     let promptY = min(appState.toastY, max(1, terminalHeight() - 1))
     var query = ""
     var matchIdx = 0
+    var curHighlighted = selectedIdx
 
     showCursor()
     defer:
@@ -428,6 +429,12 @@ proc tabSearchMenu*(appState: AppState, items: seq[string]): int =
         let matches = findSearchMatches(items, query)
         if matchIdx >= matches.len:
             matchIdx = 0
+
+        if matches.len > 0:
+            let newHi = matches[matchIdx]
+            if newHi != curHighlighted:
+                appState.drawMenuSelectionHighlight(items, curHighlighted, newHi)
+                curHighlighted = newHi
 
         setCursorPos(0, promptY)
         eraseLine()
@@ -455,9 +462,12 @@ proc tabSearchMenu*(appState: AppState, items: seq[string]): int =
         let k = getKeyWithTimeout(int32.high)
         case k
         of Key.Escape:
+            if curHighlighted != selectedIdx:
+                appState.drawMenuSelectionHighlight(items, curHighlighted, selectedIdx)
             return -1
         of Key.Enter:
             if matches.len > 0:
+                selectedIdx = matches[matchIdx]
                 return matches[matchIdx]
         of Key.Tab:
             if matches.len > 0:

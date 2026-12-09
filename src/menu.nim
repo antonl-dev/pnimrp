@@ -259,7 +259,7 @@ proc handleMenu*(
                 of Key.None:
                     continue
                 of Key.Tab:
-                    let pickedIdx = appState.tabSearchMenu(items)
+                    let pickedIdx = appState.tabSearchMenu(items, selectedIdx)
                     if pickedIdx >= 0 and pickedIdx < items.len:
                         let choosenItem = pickedIdx
                         activateSelectedItem(choosenItem)
