@@ -222,8 +222,8 @@ proc displayMenu*(
 
     var options = options
 
-    # 1. Initialization
-    var currentY = 1 # Start at the top
+    # 1. Initialization (drawHeader already occupies rows 0..2)
+    var currentY = 3
 
     # Draw the "Station Categories" section header
     let categoriesHeader = (
@@ -422,8 +422,8 @@ proc tabSearchMenu*(appState: AppState, items: seq[string], selectedIdx: var int
     defer:
         setCursorPos(0, promptY)
         eraseLine()
-        stdout.flushFile()
         hideCursor()
+        stdout.flushFile()
 
     while true:
         let matches = findSearchMatches(items, query)
