@@ -385,7 +385,7 @@ proc showHelp*(appState: AppState) =
 
 proc showNotes*(appState: AppState) =
     ## Displays copyright and license notes.
-    const notesContent = """PNimRP Copyright (C) 2021, 2022, 2024–2025, 2026 antonl-dev
+    const notesContent = """PNimRP Copyright (C) 2021–2022, 2024–2026 antonl-dev
 This program comes with ABSOLUTELY NO WARRANTY
 This is free software, and you are welcome to redistribute
 under certain conditions."""

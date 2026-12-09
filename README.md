@@ -1,5 +1,5 @@
 <div style="display: flex; align-items: center;">
-  <img src="https://github.com/bloomingchad/pnimrp/raw/main/web/ico.ico" alt="pnimrp Icon" width="90" style="margin-right: 10px;" />
+  <img src="https://github.com/antonl-dev/pnimrp/raw/main/web/ico.ico" alt="pnimrp Icon" width="90" style="margin-right: 10px;" />
   <h1>♪♫ pnimrp - Poor Man's Radio Player in Nim ♫♪</h1>
 </div>
 
@@ -23,7 +23,7 @@ inspired by [poor man's radio player](https://github.com/hakerdefo/pmrp),
 
 ## 🎥 demo
 
-![pnimrp demo](https://github.com/bloomingchad/pnimrp/raw/main/web/demo.gif)
+![pnimrp demo](https://github.com/antonl-dev/pnimrp/raw/main/web/demo.gif)
 
 made with [asciinema](https://asciinema.org/)
 

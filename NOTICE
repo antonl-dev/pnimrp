@@ -3,8 +3,8 @@ NOTICE
 **pnimrp**
    - Description: A terminal-based radio player written in Nim.
    - License: Mozilla Public License 2.0 (MPL-2.0)
-   - Copyright: Copyright (c) 2021-2022, 2024-2025 bloomingchad
-   - Source: https://github.com/bloomingchad/pnimrp
+   - Copyright: Copyright (c) 2021-2022, 2024-2026 antonl-dev
+   - Source: https://github.com/antonl-dev/pnimrp
 
    All original source code in this project is licensed under the Mozilla Public License 2.0 (MPL-2.0),
    except where noted below. The full text of the MPL-2.0 license can be found in the `LICENSE` file.
@@ -16,7 +16,7 @@ This project incorporates the following third-party components:
    - Original Copyright: (c) [Year] John Novak
    - License: WTFPL (version 2)
    - Source: https://github.com/johnnovak/illwill
-   - Modifications: Copyright (c) 2021-2025 bloomingchad
+   - Modifications: Copyright (c) 2021-2022, 2024-2026 antonl-dev
    - Note: The modified version remains under WTFPL.
 
 2. **jsmn.nim**
