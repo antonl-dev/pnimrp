@@ -26,7 +26,7 @@ var gCleanedUp = false
 
 const
     AppName = "Poor Man's Radio Player" # Name of the application
-    Version = "0.2.1"                   # Current version of the application
+    Version = "0.2.2"                   # Current version of the application
 
 template assertAssetNotFound(asset: string, isDir = true) =
     when isDir:

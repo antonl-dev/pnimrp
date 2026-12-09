@@ -1,6 +1,6 @@
 PREFIX ?= /usr
 DESTDIR ?=
-VERSION ?= 0.2.1
+VERSION ?= 0.2.2
 ARCH ?= $(shell dpkg --print-architecture 2>/dev/null || uname -m)
 DEB_STAGE = build-deb/pnimrp_$(VERSION)_$(ARCH)
 
