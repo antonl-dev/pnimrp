@@ -94,10 +94,57 @@ proc drawHeader*(appState: AppState) =
     drawSeperatorUI(xpos = -1, offset = 0, color = appState.theme.separator,
             width = appState.termWidth)
 
+proc formatOptionText(option: string, index, maxColLen, termWidth: int): string =
+    var prefix = (
+        if index < 9: $(index + 1) & "."
+        elif index < MenuChars.len: $MenuChars[index] & "."
+        else: "?"
+    )
+    prefix = " " & prefix
+    let truncatedName = truncateName(option, maxColLen - prefix.len, termWidth)
+    var dashToSpaced = truncatedName
+    if dashToSpaced.find("!") >= 0:
+        dashToSpaced = dashToSpaced.replace("!", "")
+        if dashToSpaced.len > 0:
+            dashToSpaced[0] = dashToSpaced[0].toUpperAscii()
+    if dashToSpaced.find("_") >= 0:
+        let getVal = dashToSpaced.find("_")
+        dashToSpaced = dashToSpaced.replace("_", " ")
+        if getVal + 1 < dashToSpaced.len:
+            dashToSpaced[getVal + 1] = dashToSpaced[getVal + 1].toUpperAscii()
+    result = prefix & dashToSpaced
+
+proc writeMenuOptionStyled(formattedOption: string, selected: bool) =
+    if selected and formattedOption.len > 0:
+        stdout.styledWrite(fgGreen, styleBright, ">", fgCyan, styleBright, formattedOption[1 ..^ 1])
+    else:
+        stdout.styledWrite(fgBlue, formattedOption)
+
+proc drawMenuSelectionHighlight*(appState: AppState, options: MenuOptions,
+        prevIdx, newIdx: int) =
+    if options.len == 0: return
+    let (numColumns, maxColumnLengths, spacing) = calculateColumnLayout(options, appState.termWidth)
+    let itemsPerColumn = (options.len + numColumns - 1) div numColumns
+
+    for target in [(prevIdx, false), (newIdx, true)]:
+        let idx = target[0]
+        let isSel = target[1]
+        if idx < 0 or idx >= options.len: continue
+        let col = idx div itemsPerColumn
+        let row = idx mod itemsPerColumn
+        var xPos = 5
+        for i in 0 ..< col:
+            xPos += maxColumnLengths[i] + spacing
+        let yPos = 5 + row
+        let formattedOption = formatOptionText(options[idx], idx, maxColumnLengths[col], appState.termWidth)
+        setCursorPos(xPos, yPos)
+        writeMenuOptionStyled(formattedOption, isSel)
+    stdout.flushFile()
+
 proc renderMenuOptions(
     appState: AppState,
     options: MenuOptions, numColumns: int, maxColumnLengths: seq[int],
-    spacing: int, isHandlingJSON: bool = false
+    spacing: int, isHandlingJSON: bool = false, selectedIdx: int = 0
 ) =
     ## Renders the menu options in a multi-column layout.
     when not defined(simple):
@@ -132,32 +179,10 @@ proc renderMenuOptions(
           # Add to emojiPositions.  currentY is calculated *before* adding the line.
                     appState.emojiPositions.add((emojiX, currentY))
 
-                prefix = " " & prefix
-
-                # Truncate and format
-                let truncatedName = truncateName(options[index],
-                        maxColumnLengths[col] - prefix.len, appState.termWidth)
-                var dashToSpaced = truncatedName
-
-                proc isFound(s: int): bool =
-                    if s < 0: return false
-                    else: return true
-
-                if isFound dashToSpaced.find("!"):
-                    dashToSpaced = dashToSpaced.replace("!", "")
-                    if dashToSpaced.len > 0:
-                        dashToSpaced[0] = dashToSpaced[0].toUpperAscii()
-
-                if isFound dashToSpaced.find("_"):
-                    var getVal = dashToSpaced.find("_")
-                    dashToSpaced = dashToSpaced.replace("_", " ")
-                    if getVal + 1 < dashToSpaced.len:
-                        dashToSpaced[getVal+1] = dashToSpaced[
-                                getVal+1].toUpperAscii()
-
-                let formattedOption = prefix & dashToSpaced
+                let formattedOption = formatOptionText(options[index], index,
+                        maxColumnLengths[col], appState.termWidth)
                 let padding = maxColumnLengths[col] - formattedOption.len
-                stdout.styledWrite(fgBlue, formattedOption)
+                writeMenuOptionStyled(formattedOption, index == selectedIdx)
 
                 var usedExtra = 0
                 if isHandlingJSON and appState.isFavorite(options[index]):
@@ -189,7 +214,8 @@ proc displayMenu*(
     highlightActive = true,
     isMainMenu = false,
     isPlayerUI = false,
-    isHandlingJSON = false
+    isHandlingJSON = false,
+    selectedIdx: int = 0
 ) =
     ## Displays menu options in a formatted multi-column layout.
     updateTermWidth(appState)
@@ -219,7 +245,7 @@ proc displayMenu*(
     let (numColumns, maxColumnLengths, spacing) = calculateColumnLayout(options,
             appState.termWidth)
     appState.renderMenuOptions(options, numColumns, maxColumnLengths, spacing,
-            isHandlingJSON)
+            isHandlingJSON, selectedIdx)
 
     # 3. Counting Rows (after rendering)
     let itemsPerColumn = (options.len + numColumns - 1) div numColumns
@@ -256,7 +282,8 @@ proc drawMenu*(
     showNowPlaying = true,
     isMainMenu = false,
     isPlayerUI = false,
-    isHandlingJSON = false
+    isHandlingJSON = false,
+    selectedIdx: int = 0
 ) =
     ## Draws a complete menu with header and options.
     clear()
@@ -272,7 +299,8 @@ proc drawMenu*(
           options,
           isMainMenu = isMainMenu,
           isPlayerUI = isPlayerUI,
-          isHandlingJSON = isHandlingJSON
+          isHandlingJSON = isHandlingJSON,
+          selectedIdx = selectedIdx
         )
 
 proc showFooter*(
@@ -326,28 +354,32 @@ proc showInfoDialog*(appState: AppState, title, content: string) =
         appState.toastY = lineToDraw + 3
 
         while true:
-            case getch():
-                of 'r', 'R', '\x1b', '\b', '\x7f':
-                    shouldReturn = true
-                    break
-                of 'q', 'Q':
-                    showExitMessage()
-                else:
-                    appState.showInvalidChoice()
+            let k = getKeyWithTimeout(int32.high)
+            case k:
+            of Key.R, Key.BackSpace, Key.Escape, Key.Enter, Key.Space:
+                shouldReturn = true
+                break
+            of Key.Q, CtrlQ:
+                showExitMessage()
+            of Key.None:
+                continue
+            else:
+                appState.showInvalidChoice()
 
         if shouldReturn:
             break
 
 proc showHelp*(appState: AppState) =
     ## Displays instructions on how to use the app.
-    const helpContent = """1. Number keys (1-9) or letters (A-Z): select station / category
+    const helpContent = """1. Navigation: Arrow keys + Enter, or hotkeys 1-9 / A-M
 2. Player controls:
    [P] Pause/Play      [-/+] Adjust Volume
-   [R] Return to menu  [Q] Quit application
+   [E] EQ preset       [B] Switch bitrate
    [L] Like song       [F] Favorite station
-3. Main menu:
-   [N] Notes           [U] Help screen
-   [V] Favorites       [S] I'm Feeling Lucky (random station)
+   [R] Return to menu  [Q] Quit application
+3. Menu shortcuts:
+   [U] / [?] Help      [N] Notes (main menu)
+   [V] Favorites       [S] I'm Feeling Lucky
    [Tab] Inline search / filter menu items"""
     appState.showInfoDialog("Help", helpContent)
 

@@ -179,7 +179,10 @@ proc handleMenu*(
     ## Handles a generic menu for station selection or main category selection.
     ## Supports both directories and JSON files.
     let resolvedBaseDir = (if baseDir == "": appState.stationsDir else: baseDir)
+    var selectedIdx = 0
     while true:
+        if selectedIdx >= items.len:
+            selectedIdx = max(0, items.len - 1)
         var returnToParent = false
         clear()
         appState.drawHeader()
@@ -191,6 +194,7 @@ proc handleMenu*(
           isMainMenu = isMainMenu,
           isPlayerUI = false,
           isHandlingJSON = isHandlingJSON(handleMenuIsHandling),
+          selectedIdx = selectedIdx,
         ) # Pass isPlayerUI here
 
         when not defined(simple):
@@ -261,6 +265,12 @@ proc handleMenu*(
                         activateSelectedItem(choosenItem)
                         break
 
+                of Key.Enter:
+                    if selectedIdx >= 0 and selectedIdx < items.len:
+                        let choosenItem = selectedIdx
+                        activateSelectedItem(choosenItem)
+                        break
+
                 of Key.One .. Key.Nine, Key.A .. Key.M:
                     let choosenItem = ordinalizeKeyForIndx()
 
@@ -302,7 +312,7 @@ proc handleMenu*(
                     else:
                         appState.showInvalidChoice()
 
-                of Key.U:
+                of Key.U, Key.QuestionMark, Key.F1:
                     inc appState.currentMenuGen
                     appState.showHelp()
                     break
@@ -322,7 +332,28 @@ proc handleMenu*(
                     showExitMessage()
                     break
 
-                of Key.Up, Key.Down, Key.Mouse:
+                of Key.Up, Key.Down, Key.Left, Key.Right:
+                    if items.len > 0:
+                        let prevIdx = selectedIdx
+                        let (numCols, _, _) = calculateColumnLayout(items, appState.termWidth)
+                        let perCol = (items.len + numCols - 1) div numCols
+                        case key
+                        of Key.Up:
+                            selectedIdx = (selectedIdx - 1 + items.len) mod items.len
+                        of Key.Down:
+                            selectedIdx = (selectedIdx + 1) mod items.len
+                        of Key.Left:
+                            if selectedIdx - perCol >= 0:
+                                selectedIdx -= perCol
+                        of Key.Right:
+                            if selectedIdx + perCol < items.len:
+                                selectedIdx += perCol
+                        else:
+                            discard
+                        if prevIdx != selectedIdx:
+                            appState.drawMenuSelectionHighlight(items, prevIdx, selectedIdx)
+
+                of Key.Mouse:
                     discard
 
                 else:
