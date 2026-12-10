@@ -189,6 +189,8 @@ proc handlePlayerKeyInput*(
             let statusEmoji = currentStatusEmoji(currentStatus(state), appState.terminalSupportsEmoji)
             let eqName = if appState != nil: appState.equalizerConfig.getActivePreset().name else: "Flat"
             appState.drawStatusAndVolumePlayerUI(statusEmoji, state.volume, eqName, newBadge)
+        else:
+            appState.showToast("Only 1 stream available for this station.", fgYellow)
 
     of Key.R, Key.BackSpace:
         when defined(volumeFade):

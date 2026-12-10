@@ -21,7 +21,7 @@ proc appendToFileReUsable(filen: string, config: MenuConfig, isLike: bool,
           appState.fullMediaTitle
         )
         if isLike:
-            appState.showToast("Song added to likedSongs.txt", fgGreen)
+            appState.showToast("Saved to " & filen, fgGreen)
 
     except IOError as e:
         warn("Failed to save song to likedSongs.txt: " & e.msg)
