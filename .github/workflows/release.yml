@@ -49,3 +49,80 @@ jobs:
           files: |
             pnimrp-linux-x86_64
             pnimrp_*.deb
+
+  release-windows-x86_64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Nim
+        uses: jiro4989/setup-nim-action@v1
+        with:
+          nim-version: 'stable'
+
+      - name: Build standalone Windows binary
+        run: nim c -d:embedAssets pnimrp.nim
+
+      - name: Bundle libmpv and OpenSSL DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win, mpv-tmp | Out-Null
+          Copy-Item pnimrp.exe dist-win\pnimrp.exe
+
+          # Fetch latest mpv-dev-x86_64 archive from shinchiro/mpv-winbuild-cmake (authenticated to avoid rate limits)
+          $mpvLoaded = $false
+          try {
+            $headers = @{ Authorization = "Bearer ${{ secrets.GITHUB_TOKEN }}"; "User-Agent" = "pnimrp-ci" }
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -Headers $headers
+            $asset = $rel.assets | Where-Object { $_.name -match '^mpv-dev-x86_64-.*\.7z$' -and $_.name -notmatch 'v3' } | Select-Object -First 1
+            if (-not $asset) {
+              $asset = $rel.assets | Where-Object { $_.name -match '^mpv-dev-x86_64-.*\.7z$' } | Select-Object -First 1
+            }
+            if ($asset) {
+              Invoke-WebRequest -Uri $asset.browser_download_url -OutFile mpv-dev.7z
+              7z x mpv-dev.7z -ompv-tmp -y | Out-Null
+              $mpvDll = Get-ChildItem -Path mpv-tmp -Recurse -Filter "*mpv-*.dll" | Select-Object -First 1
+              if ($mpvDll) {
+                Copy-Item $mpvDll.FullName dist-win\mpv-2.dll
+                $mpvLoaded = $true
+              }
+            }
+          } catch {
+            Write-Warning "shinchiro/mpv-winbuild-cmake fetch failed: $_"
+          }
+
+          # Fallback: try Chocolatey mpvio / mpv if primary failed
+          if (-not $mpvLoaded) {
+            try {
+              choco install mpvio.install -y --no-progress | Out-Null
+              $mpvDll = Get-ChildItem -Path "C:\ProgramData\chocolatey", "C:\tools" -Recurse -Filter "*mpv-*.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($mpvDll) {
+                Copy-Item $mpvDll.FullName dist-win\mpv-2.dll
+                $mpvLoaded = $true
+              }
+            } catch {
+              Write-Warning "Chocolatey fallback failed: $_"
+            }
+          }
+
+          if (-not $mpvLoaded) {
+            Write-Warning "Could not bundle mpv DLL automatically; Windows users will need mpv-2.dll in PATH."
+          }
+
+          # Copy OpenSSL DLLs from Git for Windows / runner if present
+          $sslDirs = @("C:\Program Files\Git\mingw64\bin", "C:\Program Files\OpenSSL\bin")
+          foreach ($dir in $sslDirs) {
+            if (Test-Path $dir) {
+              Get-ChildItem -Path $dir -Filter "libssl-*.dll" | ForEach-Object { Copy-Item $_.FullName dist-win\ -ErrorAction SilentlyContinue }
+              Get-ChildItem -Path $dir -Filter "libcrypto-*.dll" | ForEach-Object { Copy-Item $_.FullName dist-win\ -ErrorAction SilentlyContinue }
+            }
+          }
+
+          Compress-Archive -Path dist-win\* -DestinationPath pnimrp-windows-x86_64.zip
+
+      - name: Publish Windows Release Asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: pnimrp-windows-x86_64.zip
