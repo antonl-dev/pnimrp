@@ -4,9 +4,26 @@ VERSION ?= 0.3.1
 ARCH ?= $(shell dpkg --print-architecture 2>/dev/null || uname -m)
 DEB_STAGE = build-deb/pnimrp_$(VERSION)_$(ARCH)
 
-.PHONY: all build vlc simple embedded install uninstall deb clean
+.PHONY: all build vlc simple embedded install uninstall deb clean help
 
 all: build
+
+help:
+	@echo "PNimRP Build Targets:"
+	@echo "  make build     - Default release build (libmpv + external assets)"
+	@echo "  make vlc       - Build with libvlc backend (-d:vlc)"
+	@echo "  make simple    - Minimal build without cache/SSL/online search (-d:simple)"
+	@echo "  make embedded  - Single-file binary with compiled-in assets (-d:embedAssets)"
+	@echo "  make install   - Install to PREFIX (default: /usr)"
+	@echo "  make deb       - Build Debian/antiX .deb package"
+	@echo "  make clean     - Remove build artifacts"
+	@echo ""
+	@echo "Optional Nim -d: flags:"
+	@echo "  -d:vlc         Use libvlc instead of libmpv"
+	@echo "  -d:embedAssets Embed assets/ inside the binary"
+	@echo "  -d:simple      Minimal build (jsmn, no SSL/statuscache/metadata)"
+	@echo "  -d:noEmoji     Force ASCII indicators instead of emojis"
+	@echo "  -d:dev         Debug build (disables -d:release)"
 
 build:
 	nim c pnimrp.nim

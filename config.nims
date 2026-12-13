@@ -1,4 +1,12 @@
 # config.nims
+#
+# User-facing compile flags (-d:<flag>):
+#   (default)      Full build (libmpv, statuscache, SSL, online search, volumeFade)
+#   -d:vlc         Use libvlc backend instead of libmpv
+#   -d:embedAssets Bake assets/ into a single standalone binary
+#   -d:simple      Minimal build (useJsmn, no SSL/statuscache/metadata/online search)
+#   -d:noEmoji     Force ASCII UI indicators instead of emojis
+#   -d:dev         Debug build (disables automatic -d:release)
 
 when defined(simple):
   switch("define", "useJsmn")

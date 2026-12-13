@@ -37,4 +37,17 @@ sudo make install
 
 # Build a .deb package locally
 make deb
+
+# Show all build targets and -d: flags
+make help
 ```
+
+### Build Flags
+| Flag | Effect |
+| :--- | :--- |
+| *(default)* | Full build (`libmpv`, status cache, SSL, online search, volume fade) |
+| `-d:vlc` | Use `libvlc` backend instead of `libmpv` |
+| `-d:embedAssets` | Bake `assets/` into a single standalone binary |
+| `-d:simple` | Minimal build (`jsmn`, no SSL/cache/metadata/online search) |
+| `-d:noEmoji` | Force ASCII indicators instead of emojis |
+| `-d:dev` | Debug build (disables `-d:release`) |
