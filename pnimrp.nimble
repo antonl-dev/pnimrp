@@ -1,6 +1,6 @@
 # Package
 
-version       = "0.3.0"
+version       = "0.3.1"
 author        = "antonl-dev"
 description   = "simple terminal radio station player in nim making life easier"
 license       = "MPL-2.0"
